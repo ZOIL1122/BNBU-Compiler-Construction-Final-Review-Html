@@ -1023,7 +1023,7 @@
       outline: none;
     }
     .ppt-jump-input:focus { border-color: var(--primary); }
-    .ppt-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 56px; display: block; }
+    .ppt-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 56px; display: block; }
     .ppt-slide-card {
       display: block;
       width: 100%;
@@ -1569,13 +1569,56 @@ A' → c A' | a d A' | ε</pre>
       syncPptButton();
     }
 
+    function findVisibleMainAnchor() {
+      const main = document.querySelector('main.main');
+      if (!main) return null;
+      const topBarLimit = 68;
+      const candidates = main.querySelectorAll('h1, h2, h3, h4, p, li, .concept-card, .table-wrap, .svg-card, pre, .gh-alert, details, .km-flow');
+      let best = null;
+      let bestDist = Infinity;
+      for (const el of candidates) {
+        if (el.offsetParent === null) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.height <= 0 || rect.bottom <= topBarLimit) continue;
+        const dist = Math.abs(rect.top - topBarLimit);
+        if (rect.top <= topBarLimit + 40 && rect.bottom > topBarLimit + 10) {
+          return { el, top: rect.top };
+        }
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { el, top: rect.top };
+        }
+      }
+      return best;
+    }
+
+    function preserveMainScroll(mutatorFn) {
+      const savedScrollY = window.scrollY;
+      const anchor = findVisibleMainAnchor();
+      mutatorFn();
+      void document.body.offsetHeight;
+      if (savedScrollY <= 12) {
+        window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+        return;
+      }
+      if (anchor && anchor.el && document.body.contains(anchor.el)) {
+        const newTop = anchor.el.getBoundingClientRect().top;
+        const delta = newTop - anchor.top;
+        if (Math.abs(delta) > 1) {
+          window.scrollBy({ top: delta, behavior: 'instant' });
+        }
+      }
+    }
+
     function openPptAt(deckId, slideNum) {
       const targetDeck = (deckId && PPT_DECKS[deckId]) ? deckId : activePptDeck;
       const needRender = !pptOpen || activePptDeck !== targetDeck || document.getElementById('ppt-scroll').children.length === 0;
-      pptOpen = true;
-      document.documentElement.setAttribute('data-ppt', 'open');
-      const btn = document.getElementById('ppt-btn');
-      if (btn) btn.classList.add('active');
+      preserveMainScroll(() => {
+        pptOpen = true;
+        document.documentElement.setAttribute('data-ppt', 'open');
+        const btn = document.getElementById('ppt-btn');
+        if (btn) btn.classList.add('active');
+      });
       if (needRender) {
         renderPptDeck(targetDeck, slideNum || 1);
       } else if (slideNum) {
@@ -1585,10 +1628,12 @@ A' → c A' | a d A' | ε</pre>
     }
 
     function closePptPane() {
-      pptOpen = false;
-      document.documentElement.setAttribute('data-ppt', 'closed');
-      const btn = document.getElementById('ppt-btn');
-      if (btn) btn.classList.remove('active');
+      preserveMainScroll(() => {
+        pptOpen = false;
+        document.documentElement.setAttribute('data-ppt', 'closed');
+        const btn = document.getElementById('ppt-btn');
+        if (btn) btn.classList.remove('active');
+      });
       syncPptButton();
     }
 
@@ -1606,8 +1651,11 @@ A' → c A' | a d A' | ε</pre>
       if (!deck) return;
       const n = Math.max(1, Math.min(deck.slides.length, parseInt(val, 10) || 1));
       document.getElementById('ppt-jump').value = String(n);
+      const scroller = document.getElementById('ppt-scroll');
       const card = document.getElementById(`ppt-slide-${n}`);
-      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (card && scroller) {
+        scroller.scrollTo({ top: Math.max(0, card.offsetTop - 10), behavior: 'smooth' });
+      }
     }
 
     function initPptResizer() {
@@ -1664,8 +1712,10 @@ A' → c A' | a d A' | ε</pre>
       if (window.innerWidth <= 860) {
         document.getElementById('sidebar').classList.toggle('open');
       } else {
-        const cur = document.documentElement.getAttribute('data-sb');
-        document.documentElement.setAttribute('data-sb', cur === 'hidden' ? 'open' : 'hidden');
+        preserveMainScroll(() => {
+          const cur = document.documentElement.getAttribute('data-sb');
+          document.documentElement.setAttribute('data-sb', cur === 'hidden' ? 'open' : 'hidden');
+        });
       }
     }
 
