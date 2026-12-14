@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-ppt="closed" data-sb="open">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lecture 06 FIRST、FOLLOW 与 LL(1) 分析表 · COMP3173 编译原理复习</title>
+  <!-- Online KaTeX (auto-falls back cleanly offline via built-in JS formatter) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-fg: #b91c1c;
+      --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+      --radius: 10px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --text-2: #cbd5e1;
+      --muted: #94a3b8;
+      --primary: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, .15);
+      --primary-border: rgba(96, 165, 250, .35);
+      --code-bg: #090d16;
+      --code-fg: #e2e8f0;
+      --inline-code-bg: #1e293b;
+      --inline-code-fg: #fca5a5;
+      --shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      font-size: 15px;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-title {
+      font-weight: 800;
+      font-size: 15.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-title:hover { color: var(--primary); }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .search-box {
+      position: relative;
+      width: 240px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 7px 12px 7px 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color .15s, background .15s;
+    }
+    .search-box input:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+    .search-ico {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 440px;
+      max-width: 92vw;
+      max-height: 440px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, .22);
+      display: none;
+      z-index: 100;
+    }
+    .search-dropdown.open { display: block; }
+    .search-hit {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .search-hit:hover { background: var(--primary-soft); }
+    .search-hit-sec {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 3px;
+    }
+    .search-hit-snip {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+    .search-hit mark {
+      background: #fef08a;
+      color: #713f12;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    .tb-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s;
+    }
+    .tb-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .tb-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    /* Layout Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 285px minmax(0, 1fr) 235px;
+      min-height: calc(100vh - 58px);
+    }
+    .sidebar {
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px 10px 28px;
+    }
+    .nav-group { margin-bottom: 16px; }
+    .nav-group-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 4px 10px 6px;
+      letter-spacing: .02em;
+    }
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      text-align: left;
+      text-decoration: none;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 3px;
+      cursor: pointer;
+      color: var(--text-2);
+      font-size: 12.8px;
+      line-height: 1.38;
+      transition: all .12s;
+    }
+    .nav-item:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .nav-item.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .nav-badge {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin-top: 1px;
+    }
+    .nav-badge-summary { background: #fef3c7; color: #92400e; }
+    .nav-badge-lectures { background: #dbeafe; color: #1e40af; }
+    [data-theme="dark"] .nav-badge-summary { background: rgba(245, 158, 11, .2); color: #fcd34d; }
+    [data-theme="dark"] .nav-badge-lectures { background: rgba(59, 130, 246, .22); color: #93c5fd; }
+
+    /* Right Mini-TOC */
+    .subtoc {
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+      padding: 18px 14px 28px;
+      border-left: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .subtoc-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    .subtoc a {
+      display: block;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 12.2px;
+      line-height: 1.45;
+      padding: 4px 6px;
+      border-radius: 6px;
+      margin-bottom: 2px;
+      border-left: 2px solid transparent;
+    }
+    .subtoc a.lvl-3 { padding-left: 16px; font-size: 11.7px; }
+    .subtoc a:hover {
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-left-color: var(--primary);
+    }
+
+    /* Main Content Area */
+    .main {
+      padding: 26px 32px 64px;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      min-width: 0;
+    }
+    .chapter-sec {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 34px 30px;
+      box-shadow: var(--shadow);
+    }
+    .chap-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .chap-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .chap-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .chap-badge-summary { background: #fef3c7; color: #92400e; }
+    .chap-badge-lectures { background: #dbeafe; color: #1e40af; }
+    [data-theme="dark"] .chap-badge-summary { background: rgba(245, 158, 11, .2); color: #fcd34d; }
+    [data-theme="dark"] .chap-badge-lectures { background: rgba(59, 130, 246, .22); color: #93c5fd; }
+    .chap-file { font-size: 12px; color: var(--muted); font-family: Consolas, monospace; }
+
+    /* Prose Typography */
+    .prose h1 {
+      font-size: 24px;
+      line-height: 1.35;
+      margin: 0 0 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--primary-border);
+      color: var(--text);
+    }
+    .prose h2 {
+      font-size: 19px;
+      margin: 30px 0 12px;
+      padding: 7px 12px;
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      scroll-margin-top: 72px;
+    }
+    .prose h3 {
+      font-size: 16.5px;
+      margin: 22px 0 10px;
+      color: var(--primary);
+      scroll-margin-top: 72px;
+    }
+    .prose h4 {
+      font-size: 15px;
+      margin: 18px 0 8px;
+      color: var(--text);
+    }
+    .prose h5 {
+      font-size: 14.2px;
+      margin: 14px 0 6px;
+      color: var(--text-2);
+    }
+    .prose p { margin: 0 0 11px; color: var(--text-2); }
+    .prose ul, .prose ol { margin: 6px 0 12px; padding-left: 24px; color: var(--text-2); }
+    .prose li { margin-bottom: 5px; }
+    .prose strong { color: var(--text); }
+    .prose hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+    .prose code {
+      font-family: "JetBrains Mono", Consolas, "Cascadia Code", monospace;
+      font-size: 0.89em;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-fg);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+    }
+    .prose a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .prose a:hover { text-decoration: underline; }
+
+    /* Step Cards / Concept Layout */
+    .concept-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0 18px;
+      background: var(--surface);
+    }
+    .source-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin: 2px 6px 8px 0;
+    }
+    .supp-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #6d28d9;
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin: 2px 6px 8px 0;
+    }
+    [data-theme="dark"] .supp-tag {
+      color: #c4b5fd;
+      background: rgba(124, 58, 237, .18);
+      border-color: rgba(167, 139, 250, .35);
+    }
+
+    /* Blockquotes & GitHub Alerts */
+    .prose blockquote {
+      margin: 14px 0;
+      padding: 11px 16px;
+      border-left: 4px solid var(--primary);
+      background: var(--surface-2);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-2);
+    }
+    .prose blockquote p:last-child { margin-bottom: 0; }
+    .gh-alert-title { font-weight: 800; font-size: 13.5px; margin-bottom: 6px; }
+    .gh-alert-warning { border-left-color: #d97706 !important; background: #fffbeb !important; }
+    .gh-alert-warning .gh-alert-title { color: #b45309; }
+    .gh-alert-caution { border-left-color: #dc2626 !important; background: #fef2f2 !important; }
+    .gh-alert-caution .gh-alert-title { color: #b91c1c; }
+    .gh-alert-important { border-left-color: #7c3aed !important; background: #f5f3ff !important; }
+    .gh-alert-important .gh-alert-title { color: #6d28d9; }
+    .gh-alert-tip { border-left-color: #16a34a !important; background: #f0fdf4 !important; }
+    .gh-alert-tip .gh-alert-title { color: #15803d; }
+    .gh-alert-note { border-left-color: #2563eb !important; background: #eff6ff !important; }
+    .gh-alert-note .gh-alert-title { color: #1d4ed8; }
+    [data-theme="dark"] .gh-alert-warning { background: rgba(217, 119, 6, .14) !important; }
+    [data-theme="dark"] .gh-alert-caution { background: rgba(220, 38, 38, .14) !important; }
+    [data-theme="dark"] .gh-alert-important { background: rgba(124, 58, 237, .14) !important; }
+    [data-theme="dark"] .gh-alert-tip { background: rgba(22, 163, 74, .14) !important; }
+    [data-theme="dark"] .gh-alert-note { background: rgba(37, 99, 235, .14) !important; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .prose table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .prose th {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    .prose td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text-2);
+    }
+    .prose tr:last-child td { border-bottom: none; }
+    .prose tbody tr:hover { background: var(--primary-soft); }
+    .conflict-cell { background: #fef2f2; color: #b91c1c; font-weight: 700; }
+    [data-theme="dark"] .conflict-cell { background: rgba(220, 38, 38, .22); color: #fca5a5; }
+
+    /* Code Blocks */
+    .code-wrap {
+      margin: 14px 0 16px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      background: var(--code-bg);
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .copy-btn {
+      background: rgba(255, 255, 255, .1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 5px;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, .22); }
+    .code-pre {
+      margin: 0;
+      padding: 13px 15px;
+      overflow-x: auto;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.62;
+      color: var(--code-fg);
+    }
+    .code-pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    /* Knowledge Map Native Flow */
+    .km-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 8px;
+      margin: 16px 0 18px;
+      padding: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .km-card {
+      flex: 1 1 155px;
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      box-shadow: var(--shadow);
+    }
+    .km-badge {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .km-title { font-size: 12.5px; font-weight: 800; color: var(--text); line-height: 1.35; }
+    .km-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+    .km-arrow {
+      display: flex;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    /* Answer Details (题答分离) */
+    details.answer-box {
+      border: 1px solid var(--primary-border);
+      background: var(--surface-2);
+      border-radius: 10px;
+      margin: 10px 0 18px;
+      overflow: hidden;
+    }
+    details.answer-box > summary {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+    details.answer-box > summary::-webkit-details-marker { display: none; }
+    details.answer-box > summary::before {
+      content: "▶";
+      font-size: 11px;
+      transition: transform .15s;
+    }
+    details.answer-box[open] > summary::before {
+      transform: rotate(90deg);
+    }
+    details.answer-box[open] > summary {
+      border-bottom: 1px solid var(--primary-border);
+    }
+    .answer-body {
+      padding: 14px 16px;
+      background: var(--surface);
+      color: var(--text-2);
+    }
+
+    /* Figures & Inline SVG */
+    .doc-figure {
+      margin: 16px 0 18px;
+      padding: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .svg-canvas {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+    .inline-svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .zoomable-img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      background: #ffffff;
+      cursor: zoom-in;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+      transition: transform .15s;
+    }
+    .zoomable-img:hover { transform: scale(1.006); }
+    .doc-figure figcaption {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Math Styling */
+    .math-display {
+      overflow-x: auto;
+      margin: 12px 0;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border-radius: 8px;
+      text-align: center;
+      font-size: 15.5px;
+    }
+    .math-inline { font-size: 1.02em; }
+    .math-fallback .mfrac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      font-size: 0.9em;
+    }
+    .math-fallback .mnum { border-bottom: 1px solid currentColor; padding: 0 4px; line-height: 1.25; }
+    .math-fallback .mden { padding: 0 4px; line-height: 1.25; }
+
+    /* Chapter Pager */
+    .chap-pager {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .pager-spacer { flex: 1; }
+    .pager-btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 9px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pager-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    /* Index Grid Cards */
+    .lec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+      margin: 16px 0 22px;
+    }
+    .lec-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      transition: border-color .15s, transform .12s;
+    }
+    .lec-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      text-decoration: none;
+    }
+    .lec-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .lec-card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.38;
+    }
+    .lec-card-desc {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+    .lec-card-foot {
+      margin-top: auto;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(2, 6, 23, .88);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 84vh;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+      cursor: zoom-out;
+    }
+    .lightbox-cap {
+      color: #e2e8f0;
+      font-size: 13.5px;
+      margin-top: 12px;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .lightbox-close {
+      position: fixed;
+      top: 16px;
+      right: 22px;
+      background: rgba(255, 255, 255, .15);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .search-flash { animation: flashBg 2.2s ease; }
+    @keyframes flashBg {
+      0%, 25% { background: #fef08a; color: #111827; }
+      100% { background: transparent; }
+    }
+
+    /* Word-Style Highlighter Marks */
+    .hl-mark {
+      padding: 1px 4px;
+      border-radius: 4px;
+      cursor: pointer;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      transition: filter .12s, outline-color .12s;
+    }
+    .hl-mark:hover {
+      filter: brightness(1.08);
+      outline: 2px solid rgba(15, 23, 42, .35);
+    }
+    [data-theme="dark"] .hl-mark:hover {
+      outline: 2px solid rgba(255, 255, 255, .45);
+    }
+    .hl-mark.hl-green, .hl-mark.hl-green * { background: #15803d !important; color: #ffffff !important; font-weight: 600; }
+    [data-theme="dark"] .hl-mark.hl-green, [data-theme="dark"] .hl-mark.hl-green * { background: #166534 !important; color: #f8fafc !important; }
+    .hl-mark.hl-teal, .hl-mark.hl-teal * { background: #0f766e !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-red, .hl-mark.hl-red * { background: #b91c1c !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-purple, .hl-mark.hl-purple * { background: #6d28d9 !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-yellow, .hl-mark.hl-yellow * { background: #fde047 !important; color: #0f172a !important; }
+    .prose code .hl-mark { padding: 0 3px; border-radius: 3px; }
+
+    /* Floating Word-Style Selection Toolbar */
+    .hl-toolbar {
+      position: fixed;
+      z-index: 160;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(2, 6, 23, .38);
+      transform: translate(-50%, -100%);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .hl-toolbar.open { display: flex; }
+    .hl-toolbar-sep { width: 1px; height: 18px; background: #334155; margin: 0 2px; }
+    .hl-swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, .28);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+      transition: transform .1s, border-color .1s;
+    }
+    .hl-swatch:hover { transform: scale(1.06); border-color: #ffffff; }
+    .hl-sw-green { background: #15803d; }
+    .hl-sw-teal { background: #0f766e; }
+    .hl-sw-red { background: #b91c1c; }
+    .hl-sw-purple { background: #6d28d9; }
+    .hl-sw-yellow { background: #fde047; color: #0f172a; }
+    .hl-sw-erase { background: rgba(255, 255, 255, .12); color: #e2e8f0; border-color: rgba(255, 255, 255, .2); }
+    .hl-sw-erase:hover { background: #dc2626; color: #ffffff; }
+
+    /* Highlights Drawer Panel */
+    .hl-drawer {
+      position: fixed;
+      top: 58px;
+      right: 0;
+      width: 360px;
+      max-width: 92vw;
+      height: calc(100vh - 58px);
+      z-index: 140;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: -8px 0 32px rgba(2, 6, 23, .22);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(105%);
+      transition: transform .22s ease;
+    }
+    .hl-drawer.open { transform: translateX(0); }
+    .hl-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .hl-drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hl-drawer-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .hl-card {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: border-color .12s;
+    }
+    .hl-card:hover { border-color: var(--primary); }
+    .hl-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .hl-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .hl-card-txt { font-size: 12.8px; color: var(--text); line-height: 1.48; word-break: break-word; }
+    .hl-del-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 800; padding: 0 4px; border-radius: 4px; }
+    .hl-del-btn:hover { background: #fee2e2; color: #b91c1c; }
+
+    /* Side-by-Side Continuous Original PPT Pane */
+    .chap-ppt-btn {
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .14s;
+      margin: 2px 4px;
+    }
+    .chap-ppt-btn:hover { background: var(--primary); color: #ffffff; }
+    .tb-btn-ppt { border-color: #15803d; color: #15803d; background: rgba(21, 128, 61, .08); }
+    [data-theme="dark"] .tb-btn-ppt { border-color: #4ade80; color: #4ade80; background: rgba(74, 222, 128, .12); }
+    .tb-btn-ppt:hover, .tb-btn-ppt.active { background: #15803d; border-color: #15803d; color: #ffffff; }
+
+    .ppt-resizer {
+      display: none;
+      width: 6px;
+      cursor: col-resize;
+      background: var(--border);
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      z-index: 30;
+      transition: background .15s;
+    }
+    .ppt-resizer:hover, .ppt-resizer.dragging { background: var(--primary); }
+    .ppt-pane {
+      display: none;
+      flex-direction: column;
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      background: var(--surface-2);
+      border-left: 1px solid var(--border);
+      min-width: 0;
+      overflow: hidden;
+    }
+    .ppt-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .ppt-select {
+      flex: 1 1 180px;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+    .ppt-select:focus { border-color: var(--primary); }
+    .ppt-jump-wrap { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .ppt-jump-input {
+      width: 48px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .ppt-jump-input:focus { border-color: var(--primary); }
+    .ppt-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 56px; display: block; }
+    .ppt-slide-card {
+      display: block;
+      width: 100%;
+      margin-bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 12px;
+    }
+    .ppt-slide-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-radius: 10px 10px 0 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .ppt-slide-num { color: var(--primary); font-weight: 800; }
+    .ppt-slide-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #ffffff;
+      border-radius: 0 0 10px 10px;
+      box-shadow: none;
+    }
+
+    /* Split-Screen & Desktop Collapsible Sidebar States */
+    [data-sb="hidden"] .shell { grid-template-columns: 0px minmax(0, 1fr) 235px; }
+    [data-sb="hidden"] .sidebar { width: 0; padding: 0; border-right: none; overflow: hidden; }
+    [data-ppt="open"] .subtoc { display: none !important; }
+    [data-ppt="open"] .shell { grid-template-columns: 225px minmax(320px, 1fr) 6px var(--ppt-w, 46vw); }
+    [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 0px minmax(320px, 1fr) 6px var(--ppt-w, 49vw); }
+    [data-ppt="open"] .ppt-resizer { display: block; }
+    [data-ppt="open"] .ppt-pane { display: flex; }
+    [data-ppt="open"] .main { max-width: none; padding: 20px 22px 64px; }
+    [data-ppt="open"] .chapter-sec { padding: 22px 24px 26px; }
+
+    /* Responsive */
+    #sidebar-toggle { display: inline-block; }
+    @media (max-width: 1220px) {
+      .shell { grid-template-columns: 260px minmax(0, 1fr); }
+      [data-sb="hidden"] .shell { grid-template-columns: 0px minmax(0, 1fr); }
+      .subtoc { display: none; }
+      [data-ppt="open"] .shell { grid-template-columns: 215px minmax(280px, 1fr) 6px var(--ppt-w, 46vw); }
+      [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 0px minmax(280px, 1fr) 6px var(--ppt-w, 49vw); }
+    }
+    @media (max-width: 860px) {
+      .brand-sub { display: none; }
+      .search-box { width: 150px; }
+      .shell, [data-ppt="open"] .shell, [data-sb="hidden"] .shell, [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 58px;
+        width: 285px;
+        z-index: 80;
+        transform: translateX(-100%);
+        transition: transform .2s;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, .2);
+      }
+      .sidebar.open { transform: translateX(0); width: 285px; padding: 14px 10px 28px; border-right: 1px solid var(--border); }
+      .ppt-resizer { display: none !important; }
+      [data-ppt="open"] .ppt-pane {
+        position: fixed;
+        right: 0;
+        top: 58px;
+        width: 92vw;
+        z-index: 95;
+        box-shadow: -8px 0 32px rgba(0, 0, 0, .3);
+      }
+      .main { padding: 14px 12px 48px; }
+      .chapter-sec { padding: 18px 16px; }
+    }
+
+    /* Print / Export PDF */
+    @media print {
+      .topbar, .sidebar, .subtoc, .chap-pager, .copy-btn, .lightbox, .hl-toolbar, .hl-drawer, .ppt-pane, .ppt-resizer, .chap-ppt-btn { display: none !important; }
+      .hl-mark { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .shell { display: block; }
+      .main { max-width: none; padding: 0; }
+      .chapter-sec { box-shadow: none; border: none; padding: 0; }
+      .doc-figure, .code-wrap, .table-wrap { break-inside: avoid; }
+      details.answer-box > * { display: block !important; }
+    }
+
+  </style>
+</head>
+<body>
+  <!-- ==================== TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="sidebar-toggle" class="tb-btn" onclick="toggleSidebar()">☰ 目录</button>
+      <a class="brand-title" href="index.html">COMP3173 编译原理</a>
+      <span class="brand-sub">Lec06 · 非递归预测分析：FIRST、FOLLOW 与 LL(1) 表</span>
+    </div>
+    <div class="top-actions">
+      <div class="search-box">
+        <span class="search-ico">🔍</span>
+        <input id="global-search" type="search" placeholder="本页搜索 (Ctrl+K)..." autocomplete="off" />
+        <div id="search-results" class="search-dropdown"></div>
+      </div>
+      <button type="button" id="hl-drawer-btn" class="tb-btn" onclick="toggleHlDrawer()" title="查看、跳转或备份本页涂色重点">🖍️ 重点 (<span id="hl-count">0</span>)</button>
+      <button type="button" class="tb-btn" onclick="printPage()" title="打印或另存为 PDF（自动展开答案）">打印/PDF</button>
+      <button type="button" id="theme-btn" class="tb-btn" onclick="toggleTheme()">🌙 深色</button>
+      <button type="button" id="ppt-btn" class="tb-btn tb-btn-ppt" onclick="togglePptPane()" title="在右侧整页展开原版 PPT 对照复习">📊 原版 PPT (60页)</button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN 3-COLUMN SHELL ==================== -->
+  <div class="shell">
+    <!-- LEFT SIDEBAR: Course Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="课程章节导航">
+      <div class="nav-group">
+  <div class="nav-group-title">一、总目录与知识路线</div>
+  <a class="nav-item" href="index.html"><span class="nav-badge nav-badge-summary">总目录</span><span class="nav-text">课程总览与知识依赖图</span></a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">二、分讲精讲讲义（13 讲 · 435 页）</div>
+<a class="nav-item" href="Lec01_Introduction.html"><span class="nav-badge nav-badge-lectures">L01</span><span class="nav-text">编译器概论与工作阶段</span></a>
+  <a class="nav-item" href="Lec02_Regular_Expression.html"><span class="nav-badge nav-badge-lectures">L02</span><span class="nav-text">词法分析：正则表达式与正则定义</span></a>
+  <a class="nav-item" href="Lec03_Finite_Automata.html"><span class="nav-badge nav-badge-lectures">L03</span><span class="nav-text">词法分析：有限自动机与扫描器实现</span></a>
+  <a class="nav-item" href="Lec04_Context_Free_Grammar.html"><span class="nav-badge nav-badge-lectures">L04</span><span class="nav-text">语法分析：上下文无关文法与 PDA</span></a>
+  <a class="nav-item" href="Lec05_Top_Down_Parsing.html"><span class="nav-badge nav-badge-lectures">L05</span><span class="nav-text">自顶向下分析：递归下降、左因子与消左递归</span></a>
+  <a class="nav-item active" href="Lec06_Nonrecursive_Predictive_Parser.html"><span class="nav-badge nav-badge-lectures">L06</span><span class="nav-text">非递归预测分析：FIRST、FOLLOW 与 LL(1) 表</span></a>
+  <a class="nav-item" href="Lec07_Bottom_Up_Parsing.html"><span class="nav-badge nav-badge-lectures">L07</span><span class="nav-text">自底向上分析与 LR 分析算法</span></a>
+  <a class="nav-item" href="Lec08_SLR_Parser_Construction.html"><span class="nav-badge nav-badge-lectures">L08</span><span class="nav-text">SLR(1) 分析表构造与项目集 DFA</span></a>
+  <a class="nav-item" href="Lec09_Other_Bottom_Up_Parsing.html"><span class="nav-badge nav-badge-lectures">L09</span><span class="nav-text">其他自底向上分析：LR(0)、LR(1) 与 LALR(1)</span></a>
+  <a class="nav-item" href="Lec10_Syntax_Directed_Translation.html"><span class="nav-badge nav-badge-lectures">L10</span><span class="nav-text">语义分析：语法制导翻译 (SDT/SDD)</span></a>
+  <a class="nav-item" href="Lec11_Type_System_Part1.html"><span class="nav-badge nav-badge-lectures">L11</span><span class="nav-text">语义分析：类型系统与类型检查 (Part 1)</span></a>
+  <a class="nav-item" href="Lec12_Type_System_Part2.html"><span class="nav-badge nav-badge-lectures">L12</span><span class="nav-text">语义分析：布尔、语句、函数类型检查 (Part 2)</span></a>
+  <a class="nav-item" href="Lec13_Intermediate_Code_Generation.html"><span class="nav-badge nav-badge-lectures">L13</span><span class="nav-text">中间代码生成（三地址码）与代码优化</span></a>
+</div>
+    </aside>
+
+    <!-- CENTER CONTENT: Lecture Review Body -->
+    <main class="main" id="main-content">
+      <article class="chapter-sec" id="sec-lec06">
+        <div class="chap-meta">
+          <div class="chap-meta-left">
+            <span class="chap-badge chap-badge-lectures">Lec06</span>
+            <span class="chap-file">Lec06 Syntax Analysis - Nonrecursive Parser.pptx（共 60 页）</span>
+          </div>
+          <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec06', 1)">📊 分屏对照原版 PPT（共 60 页）</button>
+        </div>
+        <div class="prose">
+          
+<!-- ==================== MODULE 1: 学习目标 ==================== -->
+<h1>Lecture 06 · 非递归预测分析：FIRST、FOLLOW 与 LL(1) 分析表（Nonrecursive Parser）</h1>
+<p><span class="source-tag">来源：Lec06 Syntax Analysis - Nonrecursive Parser.pptx（第 1–60 张幻灯片）</span> <span class="supp-tag">含多可空符号链例题 &amp; Assignment 2 Q2 同型核对</span></p>
+
+<h2 id="lec06-goals">1. 学习目标</h2>
+<ul>
+  <li>能够清楚说明<strong>非递归表驱动预测分析器（Table-Driven Predictive Parser）</strong>的工作机制、栈方向约定（左底右顶）以及输入结束符 <code>$</code> 的作用。</li>
+  <li>能够严格按算法逐轮手工迭代计算任意 CFG 的 <strong>FIRST 集</strong>（含符号串 <code>First(X₁...Xₙ)</code>）与 <strong>FOLLOW 集</strong>，交代每轮增量、触发产生式及停止条件。</li>
+  <li>能够完整构造 <strong>LL(1) 预测分析表</strong> <code>M[A, a]</code>，标出每个非空表项对应的填表规则、解释空白格含义，并诊断产生表内多重入口（冲突）的文法。</li>
+  <li>能够手推输入串（含正确串与错误串）在 LL(1) 分析表上的完整步骤轨迹，并理解 <code>SELECT</code> 集合与可空性 <code>NULLABLE</code> 的等价联系。</li>
+</ul>
+<div class="km-flow"><div class="km-card"><div class="km-badge">1</div><div><div class="km-title">消除左递归 &amp; 提左因子</div><div class="km-sub">得到 LL(1) 候选文法</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">2</div><div><div class="km-title">计算 FIRST(X)</div><div class="km-sub">能推导出的首终结符及 ε</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">3</div><div><div class="km-title">计算 FOLLOW(A)</div><div class="km-sub">紧跟在 A 后方的终结符及 $</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">4</div><div><div class="km-title">构造分析表 M[A,a]</div><div class="km-sub">Rule 1 填 FIRST / Rule 2 填 FOLLOW</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">5</div><div><div class="km-title">表驱动栈运行</div><div class="km-sub">匹配/查表展开/报错/接受</div></div></div></div>
+
+<!-- ==================== MODULE 2: 前置知识与本课约定 ==================== -->
+<h2 id="lec06-prereq">2. 前置知识与本讲符号约定（务必先看）</h2>
+<ul>
+  <li>回顾 <a href="Lec05_Top_Down_Parsing.html#lec05-ll1">Lec05</a>：LL(1) 含义、左因子提取与左递归消除。</li>
+  <li><strong>本讲核心约定（Slide 5–6, 33, 41, 49）</strong>：
+    <ol>
+      <li><strong>栈方向约定</strong>：Slide 6 明确将栈横写在一行内，<strong>最左边 <code>$</code> 为栈底，最右边为栈顶</strong>（例如 <code>$E'T</code> 的栈顶是 <code>T</code>；压入右部 <code>TE'</code> 时从右到左逆序入栈，即先压 <code>E'</code> 再压 <code>T</code>，使最左符号 <code>T</code> 位于栈顶！）。</li>
+      <li><strong>输入结束符约定</strong>：在待分析输入串末尾人为追加人工终结符 <code>$</code>；初始栈为 <code>$S</code>（<span class="math-inline" data-tex="S">S</span> 为开始符号）。</li>
+      <li><strong>可空性（NULLABLE）表达约定</strong>：本课程讲义<strong>不单独设立 <code>NULLABLE(X)</code> 布尔表</strong>，而是统一用 <strong><span class="math-inline" data-tex="\varepsilon \in \text{First}(X)">\varepsilon \in \text{First}(X)</span></strong> 表示符号 <span class="math-inline" data-tex="X">X</span> 可推导为空串（<span class="math-inline" data-tex="X \Rightarrow^* \varepsilon">X \Rightarrow^* \varepsilon</span>）。（若其他教材出现 <code>NULLABLE(X)</code>，二者完全等价：<span class="math-inline" data-tex="\text{NULLABLE}(X) \iff \varepsilon \in \text{First}(X)">\text{NULLABLE}(X) \iff \varepsilon \in \text{First}(X)</span>）。</li>
+    </ol>
+  </li>
+  <li><strong>行政与提纲页留痕（Slide 1–2, 60）</strong>：封面、Outline 与结束页。</li>
+</ul>
+
+<!-- ==================== MODULE 3: 主体讲解 ==================== -->
+<h2 id="lec06-body">3. 主体精讲</h2>
+
+<h3 id="lec06-driver">3.1 表驱动非递归分析器的工作原理（Slide 3–31） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec06', 5)">📄 对照原版 PPT 第 5 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 要解决的问题</strong>：Lec05 的递归预测分析器虽然消除了回溯，但每个非终结符都要写一个递归函数，函数调用与返回开销大。如果直接用一张二维查表 <code>M[非终结符 A, 前瞻终结符 a]</code> 配一个显式栈，就可以用纯粹的 <code>while</code> 循环完成全部解析！</p>
+  <p><strong>2. 使用阶段（表驱动算法，Slide 5）</strong>：输入待测串（末尾加 <code>$</code>）与已建好的表 <code>M</code>，栈初始化为 <code>$E</code>。每步看栈顶符号 <code>X</code> 和当前输入符号 <code>a</code>：</p>
+  <ul>
+    <li>若 <code>X == '$'</code> 且 <code>a == '$'</code>：<strong>ACCEPT</strong>，成功结束；</li>
+    <li>若 <code>X</code> 是终结符且 <code>X == a</code>：<strong>MATCH</strong>，弹出栈顶 <code>X</code> 并让输入指针前进一格；</li>
+    <li>若 <code>X</code> 是终结符但 <code>X != a</code>：<strong>Syntax Error</strong>（栈顶期待的终结符没等来）；</li>
+    <li>若 <code>X</code> 是非终结符：查表 <code>M[X, a]</code>：若为空白则 <strong>Syntax Error</strong>；若为 <code>X → Y₁Y₂...Yₖ</code>，则弹出 <code>X</code>，并将 <code>Yₖ ... Y₁</code> <strong>逆序压栈</strong>（若右部为 <code>ε</code> 则只弹栈不压入任何符号！）。</li>
+  </ul>
+</div>
+<figure class="doc-figure"><div class="svg-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 272" class="inline-svg" role="img" aria-label="图 6-1：LL(1) 非递归表驱动预测分析器四大组件与运行循环（Slide 4–5）">
+<defs>
+  <marker id="arr6" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 z" fill="#475569"/>
+  </marker>
+</defs>
+<!-- Input buffer -->
+<rect x="40" y="24" width="290" height="44" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="185" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">输入缓冲区 (Input Buffer)</text>
+<text x="185" y="59" text-anchor="middle" font-size="12" font-family="monospace">a₁  a₂  …  [a]  …  $</text>
+<line x1="185" y1="68" x2="185" y2="108" stroke="#475569" stroke-width="1.8" marker-end="url(#arr6)"/>
+<text x="200" y="92" font-size="11" fill="#475569">lookahead = a</text>
+
+<!-- Driver program -->
+<rect x="115" y="112" width="235" height="62" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2.2"/>
+<text x="232" y="137" text-anchor="middle" font-size="13" font-weight="700" fill="#15803d">LL(1) 表驱动程序</text>
+<text x="232" y="158" text-anchor="middle" font-size="11" fill="#166534">比对栈顶 X 与 a → 决定 Match/Expand/Accept</text>
+
+<!-- Stack on left/bottom -->
+<rect x="40" y="210" width="290" height="46" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="185" y="229" text-anchor="middle" font-size="12" font-weight="700" fill="#b45309">显式分析栈 (Stack，左底 → 右顶)</text>
+<text x="185" y="247" text-anchor="middle" font-size="12" font-family="monospace">$   E'   T   [X]  ← Top</text>
+<line x1="185" y1="210" x2="185" y2="177" stroke="#475569" stroke-width="1.8" marker-end="url(#arr6)"/>
+
+<!-- Parsing Table M[X, a] -->
+<rect x="430" y="55" width="290" height="165" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="575" y="80" text-anchor="middle" font-size="13" font-weight="700">二维预测分析表 M[X, a]</text>
+<line x1="430" y1="92" x2="720" y2="92" stroke="#cbd5e1"/>
+<text x="468" y="115" font-size="11.5" font-weight="700">M \ a</text>
+<text x="530" y="115" font-size="11.5" font-weight="700">id</text>
+<text x="600" y="115" font-size="11.5" font-weight="700">+</text>
+<text x="670" y="115" font-size="11.5" font-weight="700">$</text>
+<text x="468" y="142" font-size="11.5">E</text>
+<text x="530" y="142" font-size="11" fill="#15803d">E→TE'</text>
+<text x="600" y="142" font-size="11" fill="#94a3b8">ERR</text>
+<text x="670" y="142" font-size="11" fill="#94a3b8">ERR</text>
+<text x="468" y="170" font-size="11.5">E'</text>
+<text x="530" y="170" font-size="11" fill="#94a3b8">ERR</text>
+<text x="600" y="170" font-size="11" fill="#15803d">E'→+TE'</text>
+<text x="670" y="170" font-size="11" fill="#15803d">E'→ε</text>
+<text x="575" y="204" text-anchor="middle" font-size="11" fill="#475569">空白单元格一律表示 Syntax Error</text>
+
+<line x1="350" y1="135" x2="426" y2="135" stroke="#475569" stroke-width="1.8" marker-end="url(#arr6)"/>
+<line x1="426" y1="155" x2="353" y2="155" stroke="#16a34a" stroke-width="1.8" marker-end="url(#arr6)"/>
+<text x="389" y="128" text-anchor="middle" font-size="10.5" fill="#475569">查 (X, a)</text>
+<text x="389" y="171" text-anchor="middle" font-size="10.5" fill="#15803d">返回产生式</text>
+</svg></div><figcaption>图 6-1：LL(1) 非递归表驱动预测分析器四大组件与运行循环（Slide 4–5）</figcaption></figure>
+
+<blockquote class="gh-alert-warning"><div class="gh-alert-title">原课件重要提醒：Slide 6 与 Slide 7–30 输入串不一致！</div>
+<p>Slide 6 题干写的是 <code>try to parse id+id*id</code>，但从 Slide 7 到 Slide 30 的实际 24 步表格追踪的是另一个带括号的串 <strong><code>(id+id)*id$</code></strong>！本讲已用程序对两条输入都进行了 100% 精确验算，下面同时列出 <code>(id+id)*id$</code>（Slide 7–30 原迹，24 步）与 <code>id+id*id$</code>（Slide 6 题面串，17 步）供你对照！</p>
+</blockquote>
+
+<p><strong>【使用阶段完整追踪 1】Slide 7–30 原表对应输入 <code>(id+id)*id$</code>（24 步，表详见 3.4 节）</strong>：</p>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>分析栈（左底右顶）</th><th>剩余输入</th><th>动作 / 产生式</th><th>判断依据</th></tr></thead><tbody><tr><td>0</td><td><code>$E</code></td><td><code>(id+id)*id$</code></td><td><code>E -&gt; TE&#x27;</code></td><td>查表 M[E, (]</td></tr><tr><td>1</td><td><code>$E&#x27;T</code></td><td><code>(id+id)*id$</code></td><td><code>T -&gt; FT&#x27;</code></td><td>查表 M[T, (]</td></tr><tr><td>2</td><td><code>$E&#x27;T&#x27;F</code></td><td><code>(id+id)*id$</code></td><td><code>F -&gt; (E)</code></td><td>查表 M[F, (]</td></tr><tr><td>3</td><td><code>$E&#x27;T&#x27;)E(</code></td><td><code>(id+id)*id$</code></td><td><code>MATCH (</code></td><td>栈顶终结符 ( 匹配并弹出</td></tr><tr><td>4</td><td><code>$E&#x27;T&#x27;)E</code></td><td><code>id+id)*id$</code></td><td><code>E -&gt; TE&#x27;</code></td><td>查表 M[E, id]</td></tr><tr><td>5</td><td><code>$E&#x27;T&#x27;)E&#x27;T</code></td><td><code>id+id)*id$</code></td><td><code>T -&gt; FT&#x27;</code></td><td>查表 M[T, id]</td></tr><tr><td>6</td><td><code>$E&#x27;T&#x27;)E&#x27;T&#x27;F</code></td><td><code>id+id)*id$</code></td><td><code>F -&gt; id</code></td><td>查表 M[F, id]</td></tr><tr><td>7</td><td><code>$E&#x27;T&#x27;)E&#x27;T&#x27;id</code></td><td><code>id+id)*id$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>8</td><td><code>$E&#x27;T&#x27;)E&#x27;T&#x27;</code></td><td><code>+id)*id$</code></td><td><code>T&#x27; -&gt; ε</code></td><td>查表 M[T&#x27;, +]</td></tr><tr><td>9</td><td><code>$E&#x27;T&#x27;)E&#x27;</code></td><td><code>+id)*id$</code></td><td><code>E&#x27; -&gt; +TE&#x27;</code></td><td>查表 M[E&#x27;, +]</td></tr><tr><td>10</td><td><code>$E&#x27;T&#x27;)E&#x27;T+</code></td><td><code>+id)*id$</code></td><td><code>MATCH +</code></td><td>栈顶终结符 + 匹配并弹出</td></tr><tr><td>11</td><td><code>$E&#x27;T&#x27;)E&#x27;T</code></td><td><code>id)*id$</code></td><td><code>T -&gt; FT&#x27;</code></td><td>查表 M[T, id]</td></tr><tr><td>12</td><td><code>$E&#x27;T&#x27;)E&#x27;T&#x27;F</code></td><td><code>id)*id$</code></td><td><code>F -&gt; id</code></td><td>查表 M[F, id]</td></tr><tr><td>13</td><td><code>$E&#x27;T&#x27;)E&#x27;T&#x27;id</code></td><td><code>id)*id$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>14</td><td><code>$E&#x27;T&#x27;)E&#x27;T&#x27;</code></td><td><code>)*id$</code></td><td><code>T&#x27; -&gt; ε</code></td><td>查表 M[T&#x27;, )]</td></tr><tr><td>15</td><td><code>$E&#x27;T&#x27;)E&#x27;</code></td><td><code>)*id$</code></td><td><code>E&#x27; -&gt; ε</code></td><td>查表 M[E&#x27;, )]</td></tr><tr><td>16</td><td><code>$E&#x27;T&#x27;)</code></td><td><code>)*id$</code></td><td><code>MATCH )</code></td><td>栈顶终结符 ) 匹配并弹出</td></tr><tr><td>17</td><td><code>$E&#x27;T&#x27;</code></td><td><code>*id$</code></td><td><code>T&#x27; -&gt; *FT&#x27;</code></td><td>查表 M[T&#x27;, *]</td></tr><tr><td>18</td><td><code>$E&#x27;T&#x27;F*</code></td><td><code>*id$</code></td><td><code>MATCH *</code></td><td>栈顶终结符 * 匹配并弹出</td></tr><tr><td>19</td><td><code>$E&#x27;T&#x27;F</code></td><td><code>id$</code></td><td><code>F -&gt; id</code></td><td>查表 M[F, id]</td></tr><tr><td>20</td><td><code>$E&#x27;T&#x27;id</code></td><td><code>id$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>21</td><td><code>$E&#x27;T&#x27;</code></td><td><code>$</code></td><td><code>T&#x27; -&gt; ε</code></td><td>查表 M[T&#x27;, $]</td></tr><tr><td>22</td><td><code>$E&#x27;</code></td><td><code>$</code></td><td><code>E&#x27; -&gt; ε</code></td><td>查表 M[E&#x27;, $]</td></tr><tr><td>23</td><td><code>$</code></td><td><code>$</code></td><td><code>ACCEPT</code></td><td>栈顶与输入均为 $</td></tr></tbody></table></div>
+
+<p><strong>【使用阶段完整追踪 2】Slide 6 题面输入 <code>id+id*id$</code>（17 步）</strong>：</p>
+<details class="answer-box"><summary>点击展开 Slide 6 题面串 id+id*id$ 的 17 步完整轨迹</summary><div class="answer-body"><div class="table-wrap"><table><thead><tr><th>步骤</th><th>分析栈（左底右顶）</th><th>剩余输入</th><th>动作 / 产生式</th><th>判断依据</th></tr></thead><tbody><tr><td>0</td><td><code>$E</code></td><td><code>id+id*id$</code></td><td><code>E -&gt; TE&#x27;</code></td><td>查表 M[E, id]</td></tr><tr><td>1</td><td><code>$E&#x27;T</code></td><td><code>id+id*id$</code></td><td><code>T -&gt; FT&#x27;</code></td><td>查表 M[T, id]</td></tr><tr><td>2</td><td><code>$E&#x27;T&#x27;F</code></td><td><code>id+id*id$</code></td><td><code>F -&gt; id</code></td><td>查表 M[F, id]</td></tr><tr><td>3</td><td><code>$E&#x27;T&#x27;id</code></td><td><code>id+id*id$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>4</td><td><code>$E&#x27;T&#x27;</code></td><td><code>+id*id$</code></td><td><code>T&#x27; -&gt; ε</code></td><td>查表 M[T&#x27;, +]</td></tr><tr><td>5</td><td><code>$E&#x27;</code></td><td><code>+id*id$</code></td><td><code>E&#x27; -&gt; +TE&#x27;</code></td><td>查表 M[E&#x27;, +]</td></tr><tr><td>6</td><td><code>$E&#x27;T+</code></td><td><code>+id*id$</code></td><td><code>MATCH +</code></td><td>栈顶终结符 + 匹配并弹出</td></tr><tr><td>7</td><td><code>$E&#x27;T</code></td><td><code>id*id$</code></td><td><code>T -&gt; FT&#x27;</code></td><td>查表 M[T, id]</td></tr><tr><td>8</td><td><code>$E&#x27;T&#x27;F</code></td><td><code>id*id$</code></td><td><code>F -&gt; id</code></td><td>查表 M[F, id]</td></tr><tr><td>9</td><td><code>$E&#x27;T&#x27;id</code></td><td><code>id*id$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>10</td><td><code>$E&#x27;T&#x27;</code></td><td><code>*id$</code></td><td><code>T&#x27; -&gt; *FT&#x27;</code></td><td>查表 M[T&#x27;, *]</td></tr><tr><td>11</td><td><code>$E&#x27;T&#x27;F*</code></td><td><code>*id$</code></td><td><code>MATCH *</code></td><td>栈顶终结符 * 匹配并弹出</td></tr><tr><td>12</td><td><code>$E&#x27;T&#x27;F</code></td><td><code>id$</code></td><td><code>F -&gt; id</code></td><td>查表 M[F, id]</td></tr><tr><td>13</td><td><code>$E&#x27;T&#x27;id</code></td><td><code>id$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>14</td><td><code>$E&#x27;T&#x27;</code></td><td><code>$</code></td><td><code>T&#x27; -&gt; ε</code></td><td>查表 M[T&#x27;, $]</td></tr><tr><td>15</td><td><code>$E&#x27;</code></td><td><code>$</code></td><td><code>E&#x27; -&gt; ε</code></td><td>查表 M[E&#x27;, $]</td></tr><tr><td>16</td><td><code>$</code></td><td><code>$</code></td><td><code>ACCEPT</code></td><td>栈顶与输入均为 $</td></tr></tbody></table></div></div></details>
+
+<p><strong>【出错输入追踪】Slide 31 错误串 <code>id + * id$</code> 报错精准定位</strong>：</p>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>分析栈（左底右顶）</th><th>剩余输入</th><th>动作 / 产生式</th><th>判断依据</th></tr></thead><tbody><tr><td>0</td><td><code>$E</code></td><td><code>id+*id$</code></td><td><code>E -&gt; TE&#x27;</code></td><td>查表 M[E, id]</td></tr><tr><td>1</td><td><code>$E&#x27;T</code></td><td><code>id+*id$</code></td><td><code>T -&gt; FT&#x27;</code></td><td>查表 M[T, id]</td></tr><tr><td>2</td><td><code>$E&#x27;T&#x27;F</code></td><td><code>id+*id$</code></td><td><code>F -&gt; id</code></td><td>查表 M[F, id]</td></tr><tr><td>3</td><td><code>$E&#x27;T&#x27;id</code></td><td><code>id+*id$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>4</td><td><code>$E&#x27;T&#x27;</code></td><td><code>+*id$</code></td><td><code>T&#x27; -&gt; ε</code></td><td>查表 M[T&#x27;, +]</td></tr><tr><td>5</td><td><code>$E&#x27;</code></td><td><code>+*id$</code></td><td><code>E&#x27; -&gt; +TE&#x27;</code></td><td>查表 M[E&#x27;, +]</td></tr><tr><td>6</td><td><code>$E&#x27;T+</code></td><td><code>+*id$</code></td><td><code>MATCH +</code></td><td>栈顶终结符 + 匹配并弹出</td></tr><tr><td>7</td><td><code>$E&#x27;T</code></td><td><code>*id$</code></td><td><code>ERROR</code></td><td>M[T, *] 为空或栈顶终结符 T != *</td></tr></tbody></table></div>
+<p><strong>报错解读</strong>：在 <code>id</code> 与 <code>+</code> 均顺利匹配后，分析栈顶部露出等待右操作数的非终结符 <code>T</code>，而输入流下一个符号却是乘号 <code>*</code>；查表发现 <code>M[T, *]</code> 为空白，分析器立即在 step 6 准确定位语法错误！</p>
+
+<h3 id="lec06-first">3.2 FIRST 集合定义与迭代计算算法（Slide 32–39） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec06', 33)">📄 对照原版 PPT 第 33 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 直觉与正式定义</strong>：<span class="math-inline" data-tex="\text{First}(\alpha)">\text{First}(\alpha)</span> 是由符号串 <span class="math-inline" data-tex="\alpha">\alpha</span> 能推导出的所有串的<strong>第一个终结符</strong>组成的集合；如果 <span class="math-inline" data-tex="\alpha \Rightarrow^* \varepsilon">\alpha \Rightarrow^* \varepsilon</span>，则 <span class="math-inline" data-tex="\varepsilon">\varepsilon</span> 也放入 <span class="math-inline" data-tex="\text{First}(\alpha)">\text{First}(\alpha)</span>。</p>
+  <p><strong>2. 单个文法符号 <span class="math-inline" data-tex="\text{First}(X)">\text{First}(X)</span> 不动点算法（Slide 33，适用于任何 CFG，不限于 LL(1)）</strong>：</p>
+  <ol>
+    <li><strong>Rule 1（终结符基准）</strong>：若 <span class="math-inline" data-tex="X">X</span> 是终结符，则 <span class="math-inline" data-tex="\text{First}(X) = \{X\}">\text{First}(X) = \{X\}</span>。</li>
+    <li><strong>Rule 2（直接空产生式）</strong>：若 <span class="math-inline" data-tex="X">X</span> 是非终结符且存在产生式 <span class="math-inline" data-tex="X \to \varepsilon">X \to \varepsilon</span>，则将 <span class="math-inline" data-tex="\varepsilon">\varepsilon</span> 加入 <span class="math-inline" data-tex="\text{First}(X)">\text{First}(X)</span>。</li>
+    <li><strong>Rule 3（首符号传递）</strong>：若 <span class="math-inline" data-tex="X \to Y_1 Y_2 \dots Y_k">X \to Y_1 Y_2 \dots Y_k</span>，则将 <span class="math-inline" data-tex="\text{First}(Y_1) \setminus \{\varepsilon\}">\text{First}(Y_1) \setminus \{\varepsilon\}</span> 加入 <span class="math-inline" data-tex="\text{First}(X)">\text{First}(X)</span>。</li>
+    <li><strong>Rule 4（可空前缀穿透）</strong>：若 <span class="math-inline" data-tex="X \to Y_1 Y_2 \dots Y_k">X \to Y_1 Y_2 \dots Y_k</span> 且对前面所有 <span class="math-inline" data-tex="1 \le j \le i">1 \le j \le i</span> 都有 <span class="math-inline" data-tex="\varepsilon \in \text{First}(Y_j)">\varepsilon \in \text{First}(Y_j)</span>，则将 <span class="math-inline" data-tex="\text{First}(Y_{i+1}) \setminus \{\varepsilon\}">\text{First}(Y_{i+1}) \setminus \{\varepsilon\}</span> 加入 <span class="math-inline" data-tex="\text{First}(X)">\text{First}(X)</span>。</li>
+    <li><strong>Rule 5（全串皆空）</strong>：若对所有 <span class="math-inline" data-tex="1 \le i \le k">1 \le i \le k</span> 均有 <span class="math-inline" data-tex="\varepsilon \in \text{First}(Y_i)">\varepsilon \in \text{First}(Y_i)</span>，则将 <span class="math-inline" data-tex="\varepsilon">\varepsilon</span> 加入 <span class="math-inline" data-tex="\text{First}(X)">\text{First}(X)</span>。</li>
+    <li>不断重复 Rule 1–5 <strong>直到一轮扫描没有任何集合新增元素（达到不动点）</strong>。</li>
+  </ol>
+  <p><strong>3. 符号串 <span class="math-inline" data-tex="\text{First}(X_1 X_2 \dots X_n)">\text{First}(X_1 X_2 \dots X_n)</span> 的逐符号计算法则（Slide 39）</strong>：从左到右依次检查 <span class="math-inline" data-tex="X_1, X_2, \dots">X_1, X_2, \dots</span>：把每个 <span class="math-inline" data-tex="\text{First}(X_i) \setminus \{\varepsilon\}">\text{First}(X_i) \setminus \{\varepsilon\}</span> 并入结果；一旦遇到某个 <span class="math-inline" data-tex="\varepsilon \notin \text{First}(X_i)">\varepsilon \notin \text{First}(X_i)</span>（即不可空，能“挡住”后面），立即停下返回！只有当<strong>所有</strong> <span class="math-inline" data-tex="X_1 \dots X_n">X_1 \dots X_n</span> 都可空时，才把 <span class="math-inline" data-tex="\varepsilon">\varepsilon</span> 加入结果。（例如 Slide 39 中 <code>A → aAB | ε, B → b</code>，计算 <code>First(AB)</code>：先取 <code>First(A)\{ε}={a}</code>；因 <code>ε∈First(A)</code> 穿透到 <code>B</code>，并入 <code>First(B)={b}</code>；因 <code>ε∉First(B)</code> 停下且不加 <code>ε</code>，故 <code>First(AB)={a, b}</code>。）</p>
+</div>
+
+<p><strong>【算法全过程演练 1】教材表达式文法 FIRST 逐轮追踪（Slide 34–37）</strong>：<br/>
+文法：<code>E → TE'</code>，<code>E' → +TE' | ε</code>，<code>T → FT'</code>，<code>T' → *FT' | ε</code>，<code>F → (E) | id</code>。</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>迭代轮次</th><th>触发产生式与使用规则</th><th>发生变化的集合与新增元素</th><th>是否继续</th></tr></thead>
+  <tbody>
+    <tr><td><strong>初始化 / 第 1 轮</strong></td><td>Rule 1（终结符）；Rule 2（<code>E'→ε</code>, <code>T'→ε</code>）；Rule 3（<code>E'→+TE'</code>, <code>T'→*FT'</code>, <code>F→(E)</code>, <code>F→id</code> 首符均为终结符）</td><td>终结符均得自身；<code>First(E') = {ε, +}</code>；<code>First(T') = {ε, *}</code>；<code>First(F) = {(, id}</code>；此时 <code>E, T</code> 尚为空</td><td>集合有变化 → <strong>继续</strong></td></tr>
+    <tr><td><strong>第 2 轮</strong></td><td>Rule 3 应用于 <code>T → F T'</code>（因 <code>First(F)</code> 已有值，向 <code>T</code> 传播）</td><td><code>First(T)</code> 新增 <code>{(, id}</code>；因 <code>ε ∉ First(F)</code>，不检查 <code>T'</code></td><td>集合有变化 → <strong>继续</strong></td></tr>
+    <tr><td><strong>第 3 轮</strong></td><td>Rule 3 应用于 <code>E → T E'</code>（因 <code>First(T)</code> 刚更新，向 <code>E</code> 传播）</td><td><code>First(E)</code> 新增 <code>{(, id}</code>；因 <code>ε ∉ First(T)</code>，不检查 <code>E'</code></td><td>集合有变化 → <strong>继续</strong></td></tr>
+    <tr><td><strong>第 4 轮（终检）</strong></td><td>复扫全部 8 条产生式</td><td>无任何集合再增新元素（到达不动点）</td><td>无变化 → <strong>终止</strong></td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="lec06-follow">3.3 FOLLOW 集合与跨规则多轮传播（Slide 40–48） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec06', 41)">📄 对照原版 PPT 第 41 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 为什么需要 FOLLOW(A)（Slide 40）？</strong> 当非终结符 <span class="math-inline" data-tex="B">B</span> 可以推导出空串（如 <code>B → bB | ε</code>，且 <code>A → BC, C → c</code>）时，如果输入看到了 <code>c</code>，分析器必须选择 <code>B → ε</code> 把 <code>B</code> 消掉才能让后面的 <code>C</code> 匹配 <code>c</code>！但 <code>ε</code> 永远不会出现在输入流里，分析器必须预先知道<strong>“紧跟在 <code>B</code> 右边合法出现的第一个终结符有哪些”</strong>——这就是 <code>FOLLOW(B)</code>。（<em>注：Slide 40 首句误写 <code>When a terminal produces ε</code>，实指 <strong>nonterminal</strong></em>）。</p>
+  <p><strong>2. FOLLOW(X) 计算四条规则（Slide 41，注：FOLLOW 集合永远不含 <span class="math-inline" data-tex="\varepsilon">\varepsilon</span>，只含终结符和 <code>$</code>）</strong>：</p>
+  <ol>
+    <li><strong>Rule 1（开始符号）</strong>：将 <code>$</code> 放入开始符号 <span class="math-inline" data-tex="S">S</span> 的 <span class="math-inline" data-tex="\text{Follow}(S)">\text{Follow}(S)</span> 中。</li>
+    <li><strong>Rule 2（后继串首符）</strong>：若有产生式 <span class="math-inline" data-tex="X \to \dots Y_{i-1} Y_i \dots Y_k">X \to \dots Y_{i-1} Y_i \dots Y_k</span>（记为 <span class="math-inline" data-tex="X \to \alpha A \beta">X \to \alpha A \beta</span>），将 <span class="math-inline" data-tex="\text{First}(\beta) \setminus \{\varepsilon\}">\text{First}(\beta) \setminus \{\varepsilon\}</span> 加入 <span class="math-inline" data-tex="\text{Follow}(A)">\text{Follow}(A)</span>。（即紧跟在 <span class="math-inline" data-tex="A">A</span> 后面的串 <span class="math-inline" data-tex="\beta">\beta</span> 能开头的终结符）。</li>
+    <li><strong>Rule 3（最右端继承）</strong>：若有产生式 <span class="math-inline" data-tex="X \to \alpha A">X \to \alpha A</span>（<span class="math-inline" data-tex="A">A</span> 在最右端），将 <span class="math-inline" data-tex="\text{Follow}(X)">\text{Follow}(X)</span> 加入 <span class="math-inline" data-tex="\text{Follow}(A)">\text{Follow}(A)</span>。</li>
+    <li><strong>Rule 4（后缀可空穿透继承）</strong>：若有产生式 <span class="math-inline" data-tex="X \to \alpha A \beta">X \to \alpha A \beta</span> 且 <span class="math-inline" data-tex="\varepsilon \in \text{First}(\beta)">\varepsilon \in \text{First}(\beta)</span>（即 <span class="math-inline" data-tex="\beta">\beta</span> 中所有符号都可空），同样将 <span class="math-inline" data-tex="\text{Follow}(X)">\text{Follow}(X)</span> 加入 <span class="math-inline" data-tex="\text{Follow}(A)">\text{Follow}(A)</span>。</li>
+    <li>重复 Rule 2–4 <strong>直到所有 FOLLOW 集均不再增加元素</strong>。</li>
+  </ol>
+</div>
+
+<p><strong>【算法全过程演练 2】教材表达式文法 FOLLOW 逐轮追踪（Slide 42–47）</strong>：</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>步骤 / 轮次</th><th>触发产生式与使用规则</th><th>发生变化的 FOLLOW 集与增量</th><th>传播逻辑说明</th></tr></thead>
+  <tbody>
+    <tr><td>Step 1（Rule 1）</td><td><code>E</code> 是开始符号</td><td><code>Follow(E) = {$}</code></td><td>文件结束时 <code>$</code> 可跟在 <code>E</code> 后</td></tr>
+    <tr><td>Step 2（Rule 2）</td><td><code>F→(E)</code>, <code>E→TE'</code>, <code>E'→+TE'</code>, <code>T→FT'</code>, <code>T'→*FT'</code></td><td><code>Follow(E) ∪= {)}</code> → <code>{$, )}</code><br><code>Follow(T) ∪= {+}</code>（因 <code>First(E')\ε={+}</code>）<br><code>Follow(F) ∪= {*}</code>（因 <code>First(T')\ε={*}</code>）</td><td>右部非终结符收集其右侧兄弟的 <code>First\ε</code></td></tr>
+    <tr><td>Step 3（Rule 3）</td><td><code>E→TE'</code>, <code>E'→+TE'</code>, <code>T→FT'</code>, <code>T'→*FT'</code></td><td><code>Follow(E') ∪= Follow(E) = {$, )}</code><br><code>Follow(T') ∪= Follow(T) = {+}</code></td><td>处于产生式最右尾端的符号继承左部 FOLLOW</td></tr>
+    <tr><td>Step 4（Rule 4）</td><td><code>E→TE'</code>（<code>ε∈First(E')</code>）；<code>T→FT'</code>（<code>ε∈First(T')</code>）</td><td><code>Follow(T) ∪= Follow(E) = {$, )}</code> → <code>{+, $, )}</code><br><code>Follow(F) ∪= Follow(T)</code>（此时暂含 <code>+</code>）→ <code>{*, +}</code></td><td>因 <code>E', T'</code> 皆可空，左部 FOLLOW 穿透到 <code>T, F</code></td></tr>
+    <tr><td>Step 5（再扫 Rule 3/4）</td><td><code>T'</code> 继承更新后的 <code>Follow(T)</code>；<code>F</code> 继承更新后的 <code>Follow(T)</code></td><td><code>Follow(T') = {+, $, )}</code><br><code>Follow(F) = {*, +, $, )}</code></td><td><strong>多产生式链式传播典型案例</strong>：<code>E → T → F</code> 与 <code>E → T → T'</code>，下轮复扫无新增，<strong>终止</strong>！</td></tr>
+  </tbody>
+</table></div>
+
+<p><strong>【专题强化例题】含连续可空符号、递归依赖与跨规则传播的文法（经 <code>algo_verifier.py</code> Check 4 验算）</strong>：<br/>
+考虑文法：<code>(1) S → A B C</code>，<code>(2) A → a A | ε</code>，<code>(3) B → b | ε</code>，<code>(4) C → c S d | ε</code>。</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>计算阶段</th><th>第 1 轮</th><th>第 2 轮</th><th>第 3 轮（不动点检查）</th><th>最终集合与重点难点解析</th></tr></thead>
+  <tbody>
+    <tr><td><strong>FIRST</strong></td><td><code>A:{a,ε}</code>, <code>B:{b,ε}</code>, <code>C:{c,ε}</code>；<br>对 <code>S→ABC</code>：Rule 3 加 <code>a</code>，因 <code>ε∈First(A)</code> Rule 4 加 <code>b</code>，因 <code>ε∈First(B)</code> 继续穿透加 <code>c</code>，因三者皆可空 Rule 5 加 <code>ε</code>！</td><td>复扫所有规则，<code>S,A,B,C</code> 均无新增</td><td>—（第 2 轮即止）</td><td><code>First(S)={a,b,c,ε}</code><br><code>First(A)={a,ε}</code>, <code>First(B)={b,ε}</code>, <code>First(C)={c,ε}</code><br><em>要点：右部 <code>ABC</code> 连续三个可空符号，<code>First(S)</code> 必须逐个穿透并最后纳入 <code>ε</code>！</em></td></tr>
+    <tr><td><strong>FOLLOW</strong></td><td>Rule 1: <code>Follow(S)={$}</code>；<br><code>C→cSd</code> Rule 2: <code>Follow(S) ∪= {d}</code> → <code>{$, d}</code>；<br><code>S→ABC</code>：<br>• <code>Follow(A) ∪= First(BC)\ε = {b, c}</code>；因 <code>BC</code> 全可空，Rule 4 再加 <code>Follow(S)={$, d}</code>！<br>• <code>Follow(B) ∪= First(C)\ε = {c}</code>；因 <code>C</code> 可空，Rule 4 再加 <code>Follow(S)={$, d}</code>！<br>• <code>Follow(C) ∪= Follow(S)={$, d}</code>。</td><td>复扫全部规则（如 <code>A→aA</code> 仅自传 <code>Follow(A)</code>）</td><td>无新增 → <strong>终止</strong></td><td><code>Follow(S)={$, d}</code><br><code>Follow(A)={b, c, d, $}</code><br><code>Follow(B)={c, d, $}</code><br><code>Follow(C)={d, $}</code><br><em>要点：<code>S</code> 与 <code>C</code> 互相递归把 <code>d</code> 传进 <code>Follow(S)</code>，再经 <code>S→ABC</code> 一路穿透给 <code>C, B, A</code>！</em></td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="lec06-table">3.4 构造 LL(1) 预测分析表、SELECT 集与冲突诊断（Slide 49–59） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec06', 49)">📄 对照原版 PPT 第 49 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 构表规则（Slide 49）</strong>：对文法的<strong>每一条产生式 <span class="math-inline" data-tex="A \to \alpha">A \to \alpha</span></strong>，执行两步：</p>
+  <ol>
+    <li><strong>Rule 1</strong>：对 <span class="math-inline" data-tex="\text{First}(\alpha)">\text{First}(\alpha)</span> 中的每一个终结符 <span class="math-inline" data-tex="a">a</span>（<strong>注意剔除 <span class="math-inline" data-tex="\varepsilon">\varepsilon</span>！</strong>），将 <span class="math-inline" data-tex="A \to \alpha">A \to \alpha</span> 填入 <code>M[A, a]</code>。</li>
+    <li><strong>Rule 2</strong>：如果 <span class="math-inline" data-tex="\varepsilon \in \text{First}(\alpha)">\varepsilon \in \text{First}(\alpha)</span>（注意：<strong>不只是字面写着 <code>A→ε</code>，任何右部能推空如 <code>A→BC</code> 的产生式也要触发本条！</strong>），则对 <span class="math-inline" data-tex="\text{Follow}(A)">\text{Follow}(A)</span> 中的每一个符号 <span class="math-inline" data-tex="b">b</span>（含 <code>$</code>），将 <span class="math-inline" data-tex="A \to \alpha">A \to \alpha</span> 填入 <code>M[A, b]</code>。</li>
+    <li>表中所有其余空白格均表示<strong>语法错误（Syntax Error）</strong>。</li>
+  </ol>
+  <p><strong>2. 【补充讲解】与 SELECT 集合的联系</strong>：很多教材将“允许选择产生式 <span class="math-inline" data-tex="A \to \alpha">A \to \alpha</span> 的前瞻终结符集合”直接定义为 <strong><span class="math-inline" data-tex="\text{SELECT}(A \to \alpha)">\text{SELECT}(A \to \alpha)</span></strong>：</p>
+  <div class="math-display" data-tex="\text{SELECT}(A \to \alpha) = \begin{cases} \text{First}(\alpha), &amp; \text{若 } \varepsilon \notin \text{First}(\alpha) \\ (\text{First}(\alpha) \setminus \{\varepsilon\}) \cup \text{Follow}(A), &amp; \text{若 } \varepsilon \in \text{First}(\alpha) \end{cases}">\text{SELECT}(A \to \alpha) = \begin{cases} \text{First}(\alpha), &amp; \text{若 } \varepsilon \notin \text{First}(\alpha) \\ (\text{First}(\alpha) \setminus \{\varepsilon\}) \cup \text{Follow}(A), &amp; \text{若 } \varepsilon \in \text{First}(\alpha) \end{cases}</div>
+  <p>这与上述 Rule 1 + Rule 2 <strong>完全等价</strong>！文法是 <strong>LL(1)</strong> 的充要条件就是：<strong>对于任意同一个非终结符 <span class="math-inline" data-tex="A">A</span> 的任意两条不同产生式，它们的 SELECT 集两两不相交</strong>（即分析表 <code>M</code> 的每个单元格至多只有 1 条产生式）。</p>
+</div>
+
+<p><strong>完整构造结果：教材表达式文法 LL(1) 预测分析表（Slide 50–57，注明 Slide 51 文字漏写 <code>E'</code> 撇号应为 <code>M[E', +]</code>）</strong>：</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>非终结符 \ 输入</th><th><code>id</code></th><th><code>+</code></th><th><code>*</code></th><th><code>(</code></th><th><code>)</code></th><th><code>$</code></th></tr></thead>
+  <tbody>
+    <tr><td><strong><code>E</code></strong></td><td><code>E→TE'</code><br><small>(Rule1: id∈First(TE'))</small></td><td>—（报错）</td><td>—（报错）</td><td><code>E→TE'</code><br><small>(Rule1: (∈First(TE'))</small></td><td>—（报错）</td><td>—（报错）</td></tr>
+    <tr><td><strong><code>E'</code></strong></td><td>—</td><td><code>E'→+TE'</code><br><small>(Rule1: +∈First(+TE'))</small></td><td>—</td><td>—</td><td><code>E'→ε</code><br><small>(Rule2: )∈Follow(E'))</small></td><td><code>E'→ε</code><br><small>(Rule2: $∈Follow(E'))</small></td></tr>
+    <tr><td><strong><code>T</code></strong></td><td><code>T→FT'</code><br><small>(Rule1: id∈First(FT'))</small></td><td>—</td><td>—</td><td><code>T→FT'</code><br><small>(Rule1: (∈First(FT'))</small></td><td>—</td><td>—</td></tr>
+    <tr><td><strong><code>T'</code></strong></td><td>—</td><td><code>T'→ε</code><br><small>(Rule2: +∈Follow(T'))</small></td><td><code>T'→*FT'</code><br><small>(Rule1: *∈First(*FT'))</small></td><td>—</td><td><code>T'→ε</code><br><small>(Rule2: )∈Follow(T'))</small></td><td><code>T'→ε</code><br><small>(Rule2: $∈Follow(T'))</small></td></tr>
+    <tr><td><strong><code>F</code></strong></td><td><code>F→id</code><br><small>(Rule1: id∈First(id))</small></td><td>—</td><td>—</td><td><code>F→(E)</code><br><small>(Rule1: (∈First((E)))</small></td><td>—</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p><strong>【冲突文法定位案例】悬空 <code>else</code> 文法为什么不是 LL(1)？</strong><br/>
+在 Lec05 Slide 27 提左因子后的无二义文法（<code>S → i E t S S' | a</code>，<code>S' → e S | ε</code>，<code>E → b</code> 简化模型，等价于 <code>U' → S | M else U</code>）中：<code>First(S' ) = {e, ε}</code>，且由 <code>S → i E t S S'</code> 可知 <code>Follow(S') = {$, e}</code>（外层 <code>e</code> 可以跟在空 <code>S'</code> 后面！）。因此填表时：<br/>
+• 产生式 <code>S' → e S</code> 按 Rule 1 填入 <code>M[S', e]</code>；<br/>
+• 产生式 <code>S' → ε</code> 按 Rule 2 对 <code>Follow(S')</code> 中的 <code>e</code> 也填入 <code>M[S', e]</code>！<br/>
+结果在单元格 <strong><code>M[S', e]</code> 同时出现两条产生式 <code>{S'→eS, S'→ε}</code></strong>，发生 LL(1) 冲突！（工程上按“最近匹配”取 <code>S' → e S</code> 即可消歧。）</p>
+
+<p><strong>【综合检验】Slide 38 / 48 / 59 课堂练习全解 &amp; 改造后重新校验</strong>：<br/>
+文法：<code>E → TE'</code>，<code>E' → +TE' | -TE' | ε</code>，<code>T → id | (E)</code>（注意这是对 <code>E → E+T | E-T | T</code> 消除左递归后的结果，下面重算 FIRST/FOLLOW 并建表验证它确实是 LL(1)）：</p>
+<details class="answer-box"><summary>点击展开 Slide 38/48/59 练习的 FIRST/FOLLOW、分析表与运行轨迹</summary><div class="answer-body">
+<ul>
+  <li><strong>FIRST</strong>：<code>First(E) = First(T) = {(, id}</code>；<code>First(E') = {+, -, ε}</code>。</li>
+  <li><strong>FOLLOW</strong>：<code>Follow(E) = Follow(E') = {$, )}</code>；<code>Follow(T) = {+, -, ), $}</code>。</li>
+  <li><strong>LL(1) 预测分析表</strong>（每个单元格至多 1 条产生式 → <strong>确实是 LL(1) 文法！</strong>）：
+    <ul>
+      <li><code>M[E, id] = M[E, (] = E→TE'</code></li>
+      <li><code>M[E', +] = E'→+TE'</code>；<code>M[E', -] = E'→-TE'</code>；<code>M[E', )] = M[E', $] = E'→ε</code></li>
+      <li><code>M[T, id] = T→id</code>；<code>M[T, (] = T→(E)</code></li>
+    </ul>
+  </li>
+  <li><strong>补充测试串 <code>id - (id + id)$</code> 验证轨迹</strong>：<div class="table-wrap"><table><thead><tr><th>步骤</th><th>分析栈（左底右顶）</th><th>剩余输入</th><th>动作 / 产生式</th><th>判断依据</th></tr></thead><tbody><tr><td>0</td><td><code>$E</code></td><td><code>id-(id+id)$</code></td><td><code>E -&gt; TE&#x27;</code></td><td>查表 M[E, id]</td></tr><tr><td>1</td><td><code>$E&#x27;T</code></td><td><code>id-(id+id)$</code></td><td><code>T -&gt; id</code></td><td>查表 M[T, id]</td></tr><tr><td>2</td><td><code>$E&#x27;id</code></td><td><code>id-(id+id)$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>3</td><td><code>$E&#x27;</code></td><td><code>-(id+id)$</code></td><td><code>E&#x27; -&gt; -TE&#x27;</code></td><td>查表 M[E&#x27;, -]</td></tr><tr><td>4</td><td><code>$E&#x27;T-</code></td><td><code>-(id+id)$</code></td><td><code>MATCH -</code></td><td>栈顶终结符 - 匹配并弹出</td></tr><tr><td>5</td><td><code>$E&#x27;T</code></td><td><code>(id+id)$</code></td><td><code>T -&gt; (E)</code></td><td>查表 M[T, (]</td></tr><tr><td>6</td><td><code>$E&#x27;)E(</code></td><td><code>(id+id)$</code></td><td><code>MATCH (</code></td><td>栈顶终结符 ( 匹配并弹出</td></tr><tr><td>7</td><td><code>$E&#x27;)E</code></td><td><code>id+id)$</code></td><td><code>E -&gt; TE&#x27;</code></td><td>查表 M[E, id]</td></tr><tr><td>8</td><td><code>$E&#x27;)E&#x27;T</code></td><td><code>id+id)$</code></td><td><code>T -&gt; id</code></td><td>查表 M[T, id]</td></tr><tr><td>9</td><td><code>$E&#x27;)E&#x27;id</code></td><td><code>id+id)$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>10</td><td><code>$E&#x27;)E&#x27;</code></td><td><code>+id)$</code></td><td><code>E&#x27; -&gt; +TE&#x27;</code></td><td>查表 M[E&#x27;, +]</td></tr><tr><td>11</td><td><code>$E&#x27;)E&#x27;T+</code></td><td><code>+id)$</code></td><td><code>MATCH +</code></td><td>栈顶终结符 + 匹配并弹出</td></tr><tr><td>12</td><td><code>$E&#x27;)E&#x27;T</code></td><td><code>id)$</code></td><td><code>T -&gt; id</code></td><td>查表 M[T, id]</td></tr><tr><td>13</td><td><code>$E&#x27;)E&#x27;id</code></td><td><code>id)$</code></td><td><code>MATCH id</code></td><td>栈顶终结符 id 匹配并弹出</td></tr><tr><td>14</td><td><code>$E&#x27;)E&#x27;</code></td><td><code>)$</code></td><td><code>E&#x27; -&gt; ε</code></td><td>查表 M[E&#x27;, )]</td></tr><tr><td>15</td><td><code>$E&#x27;)</code></td><td><code>)$</code></td><td><code>MATCH )</code></td><td>栈顶终结符 ) 匹配并弹出</td></tr><tr><td>16</td><td><code>$E&#x27;</code></td><td><code>$</code></td><td><code>E&#x27; -&gt; ε</code></td><td>查表 M[E&#x27;, $]</td></tr><tr><td>17</td><td><code>$</code></td><td><code>$</code></td><td><code>ACCEPT</code></td><td>栈顶与输入均为 $</td></tr></tbody></table></div></li>
+</ul>
+</div></details>
+
+<!-- ==================== MODULE 4: 易错点与诊断 ==================== -->
+<h2 id="lec06-pitfalls">4. 易错点与错误诊断</h2>
+<ol>
+  <li><strong>把 <code>ε</code> 填进 FOLLOW 集合</strong>：FOLLOW 集合表示的是<strong>实际能出现在后面的输入终结符（或 <code>$</code>）</strong>，<code>ε</code> 绝不可能出现在任何 FOLLOW 集中！</li>
+  <li><strong>压栈顺序搞反</strong>：使用规则 <code>E → TE'</code> 时把栈写成 <code>$TE'</code>。<strong>诊断</strong>：记住本讲约定“栈顶在右”，读 <code>TE'</code> 需要先匹配 <code>T</code>，所以 <code>T</code> 必须在栈顶，必须<strong>从右向左压入</strong>成 <code>$E'T</code>。</li>
+  <li><strong>非直接 <code>ε</code> 产生式忘记套用 FOLLOW 填表（Rule 2）</strong>：如 <code>S → AB</code> 且 <code>A→ε, B→ε</code>。很多人只对字面写了 <code>→ ε</code> 的规则查 FOLLOW，忘了 <code>First(AB)</code> 里也有 <code>ε</code>，导致漏填 <code>M[S, $] = S→AB</code>。</li>
+  <li><strong>计算 <code>First(X₁X₂...Xₙ)</code> 时不管 <code>X₁</code> 是否可空就把 <code>First(X₂)</code> 加进来</strong>：只有当 <code>ε ∈ First(X₁)</code> 时才能穿透到 <code>X₂</code>！</li>
+</ol>
+
+<!-- ==================== MODULE 5: 解题方法 ==================== -->
+<h2 id="lec06-methods">5. 解题方法与标准作答步骤</h2>
+<div class="concept-card">
+  <h4>Assignment 2 Q2(1–4) 同型 LL(1) 大题满分五步法</h4>
+  <ol>
+    <li><strong>改造文法</strong>：先消左递归、再提左因子，并给所有新产生的产生式编号。</li>
+    <li><strong>算 FIRST</strong>：先标所有终结符与直接 <code>ε</code> 规则，再按产生式右部左→右迭代传播直至一轮无变化。</li>
+    <li><strong>算 FOLLOW</strong>：先给开始符号放 <code>$</code>，再逐条检查右部每个非终结符后的尾巴 <code>β</code>（加 <code>First(β)\{ε}</code>；若 <code>β</code> 为空或可空，再加左部 FOLLOW），迭代到不动点。</li>
+    <li><strong>建表与检查冲突</strong>：逐条产生式算 <code>SELECT</code>（Rule 1 + Rule 2），填表；确认无单元格出现 2 条以上产生式。</li>
+    <li><strong>画表追踪输入</strong>：标明“栈底在左、栈顶在右”及末尾 <code>$</code>，每步严格对齐 <code>栈 / 剩余输入 / 动作</code>，直到栈顶与输入同时只剩 <code>$</code> 写 <code>Accept</code>。</li>
+  </ol>
+</div>
+
+<!-- ==================== MODULE 6: 自测与练习 ==================== -->
+<h2 id="lec06-quiz">6. 自测与练习（题答分离）</h2>
+
+<p><strong>练习 1（可空穿透计算）</strong>：在文法 <code>S → X Y z</code>，<code>X → a | ε</code>，<code>Y → b | ε</code> 中，求 <code>First(S)</code>、<code>First(X Y z)</code> 以及 <code>Follow(X)</code>、<code>Follow(Y)</code>。</p>
+<details class="answer-box"><summary>点击展开完整答案、逐步推导与检查点</summary><div class="answer-body">
+<ul>
+  <li><code>First(X) = {a, ε}</code>，<code>First(Y) = {b, ε}</code>，<code>First(z) = {z}</code>。</li>
+  <li>对 <code>S → X Y z</code>：先取 <code>First(X)\{ε} = {a}</code>；因 <code>ε ∈ First(X)</code> 穿透到 <code>Y</code> 并入 <code>{b}</code>；因 <code>ε ∈ First(Y)</code> 继续穿透到 <code>z</code> 并入 <code>{z}</code>；因 <code>ε ∉ First(z)</code> 停下且不加 <code>ε</code>，所以 <code>First(S) = First(X Y z) = {a, b, z}</code>。</li>
+  <li><code>Follow(Y) = First(z) = {z}</code>（<code>z</code> 不可空）。</li>
+  <li><code>Follow(X)</code>：由 <code>S → X Y z</code> 取 <code>First(Yz)\{ε}</code>，因 <code>Y</code> 可空穿透到 <code>z</code>，故 <code>Follow(X) = {b, z}</code>！</li>
+</ul>
+</div></details>
+
+<p><strong>练习 2（LL(1) 冲突判断）</strong>：构造文法 <code>S → A a | b</code>，<code>A → c | ε</code>。求 FIRST、FOLLOW 并判断该文法是否为 LL(1)？如果是，给出句子 <code>a$</code> 的分析轨迹。</p>
+<details class="answer-box"><summary>点击展开完整答案、逐步推导与检查点</summary><div class="answer-body">
+<ul>
+  <li><code>First(A) = {c, ε}</code>，<code>First(S) = {c, a, b}</code>（因 <code>A</code> 可空，<code>First(Aa)</code> 包含 <code>c</code> 和 <code>a</code>）。</li>
+  <li><code>Follow(S) = {$}</code>，<code>Follow(A) = {a}</code>。</li>
+  <li>查 <code>SELECT</code>：<code>SELECT(S→Aa) = {c, a}</code>，<code>SELECT(S→b) = {b}</code>（不相交）；<code>SELECT(A→c) = {c}</code>，<code>SELECT(A→ε) = Follow(A) = {a}</code>（不相交）→ <strong>是 LL(1) 文法！</strong></li>
+  <li>追踪 <code>a$</code>：<code>$S / a$</code> → (<code>S→Aa</code>) <code>$Aa / a$</code> → (<code>A→ε</code>, 因 <code>M[A,a]=A→ε</code>) <code>$a / a$</code> → (匹配 <code>a</code>) <code>$ / $</code> → <strong>Accept</strong>。</li>
+</ul>
+</div></details>
+
+<p><strong>练习 3（Assignment 2 Q2 同型检查点）</strong>：对于量化等式文法改造后的结果：<code>P → Q id R</code>，<code>Q → ∀ | ∃</code>，<code>R → E = E</code>，<code>E → TE'</code>，<code>E' → +TE' | ε</code>，<code>T → (E) | id</code>。请问 <code>Follow(E)</code> 与 <code>Follow(E')</code> 里为什么都会同时出现 <code>=</code>、<code>)</code> 和 <code>$</code>？</p>
+<details class="answer-box"><summary>点击展开完整答案、逐步推导与检查点</summary><div class="answer-body">
+<p>由产生式 <code>R → E = E</code> 可知：① 左边的 <code>E</code> 后面紧跟 <code>=</code>，所以 <code>= ∈ Follow(E)</code>；② 右边的 <code>E</code> 在 <code>R</code> 末尾，故继承 <code>Follow(R) = Follow(P) = {$}</code>；③ 又由 <code>T → (E)</code> 可知 <code>) ∈ Follow(E)</code>。再由 <code>E → TE'</code> 末尾继承，得 <code>Follow(E) = Follow(E') = {=, ), $}</code>（已由 <code>algo_verifier.py</code> 验算确认）。</p>
+</div></details>
+
+<!-- ==================== MODULE 7: 快速复习 ==================== -->
+<h2 id="lec06-quick">7. 快速复习速查表</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>集合 / 步骤</th><th>核心规则速记</th></tr></thead>
+  <tbody>
+    <tr><td>FIRST(X₁...Xₙ)</td><td>从左到右并入 <code>First(Xᵢ)\{ε}</code>，遇不可空即停；全部可空才加 <code>ε</code>。</td></tr>
+    <tr><td>FOLLOW(A)</td><td><code>$ ∈ Follow(S)</code>；对 <code>X → αAβ</code>：加 <code>First(β)\{ε}</code>；若 <code>β=ε</code> 或 <code>ε∈First(β)</code> 再加 <code>Follow(X)</code>。</td></tr>
+    <tr><td>LL(1) 填表</td><td>对 <code>A → α</code>：对 <code>a ∈ First(α)\{ε}</code> 填 <code>M[A,a]</code>；若 <code>ε ∈ First(α)</code>，再对 <code>b ∈ Follow(A)</code> 填 <code>M[A,b]</code>。</td></tr>
+    <tr><td>栈压入规则</td><td>查表得 <code>X → Y₁...Yₖ</code> 后弹出 <code>X</code>，<strong>逆序压入 <code>Yₖ...Y₁</code></strong>（最左符号在栈顶）。</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ==================== MODULE 8: 跨讲联系与全页覆盖核对 ==================== -->
+<h2 id="lec06-links">8. 与其他 Lecture 的联系及全页覆盖核对</h2>
+<ul>
+  <li><strong>上承 <a href="Lec05_Top_Down_Parsing.html">Lec05</a></strong>：用 FIRST/FOLLOW 和分析表把预测分析落地为 O(n) 非递归执行引擎。</li>
+  <li><strong>下启 <a href="Lec08_SLR_Parser_Construction.html">Lec08</a> &amp; <a href="Lec09_Other_Bottom_Up_Parsing.html">Lec09</a></strong>：FOLLOW 集将在 Lec08 直接用于判定 SLR(1) 归约单元格，FIRST 集将在 Lec09 用于构造 LR(1) 项目向前看符号。</li>
+</ul>
+<div class="table-wrap"><table>
+  <thead><tr><th>幻灯片范围</th><th>原片标题</th><th>本讲对应小节与处理说明</th></tr></thead>
+  <tbody>
+    <tr><td>Slide 1–2, 60</td><td>Cover / Outline / End</td><td>前置说明中留痕。</td></tr>
+    <tr><td>Slide 3–31</td><td>Nonrecursive Predictive Parsers / Parsing Table Trace</td><td>对应 3.1 节：驱动算法、Slide 6 题面 vs Slide 7–30 <code>(id+id)*id$</code> 24 步完整核实、出错串定位。</td></tr>
+    <tr><td>Slide 32–39</td><td>First / Example / Exercise</td><td>对应 3.2 节：<code>Find_First</code> 5 条规则、符号串 FIRST、逐轮迭代明细表。</td></tr>
+    <tr><td>Slide 40–48</td><td>Follow / Example / Exercise</td><td>对应 3.3 节：FOLLOW 必要性（勘误 terminal）、4 条规则、逐轮传播表与多可空符号强化例题。</td></tr>
+    <tr><td>Slide 49–59</td><td>Construct Parsing Table / Overview / Exercise</td><td>对应 3.4 节：构表 Rule 1/2（勘误 <code>M[E',+]</code>）、<code>SELECT</code> 对应、悬空 else 冲突及 Slide 59 全解。</td></tr>
+  </tbody>
+</table></div>
+
+        </div>
+        <div class="chap-pager"><a class="pager-btn" href="Lec05_Top_Down_Parsing.html">← 上一讲：Lec05 自顶向下分析</a><div class="pager-spacer"></div><a class="pager-btn pager-next" href="Lec07_Bottom_Up_Parsing.html">下一讲：Lec07 自底向上分析与 LR 算法 →</a></div>
+      </article>
+    </main>
+
+    <!-- RIGHT MINI-TOC: Current Page Sections -->
+    <aside class="subtoc" id="subtoc" aria-label="本讲小节导航">
+      <div class="subtoc-title">本讲小节导航</div>
+      <div id="subtoc-links"></div>
+    </aside>
+
+    <!-- RESIZER + ORIGINAL PPT SIDE PANE -->
+    <div id="ppt-resizer" class="ppt-resizer" title="左右拖动调节原版 PPT 宽度"></div>
+    <aside id="ppt-pane" class="ppt-pane" aria-label="原版 PPT 整页对照栏">
+      <div class="ppt-head">
+        <select id="ppt-select" class="ppt-select" onchange="selectPptDeck(this.value)" aria-label="选择原版 PPT 讲次">
+          <option value="Lec06">Lec06 · Nonrecursive Parser（60 页）</option>
+        </select>
+        <div class="ppt-jump-wrap">
+          <span>跳至第</span>
+          <input id="ppt-jump" class="ppt-jump-input" type="number" min="1" value="1" onchange="jumpPptSlide(this.value)" onkeydown="if(event.key==='Enter')jumpPptSlide(this.value)" />
+          <span>/ <span id="ppt-total">0</span> 页</span>
+        </div>
+        <button type="button" class="tb-btn" onclick="closePptPane()" title="关闭右侧原版 PPT">✕ 关闭</button>
+      </div>
+      <div id="ppt-scroll" class="ppt-scroll"></div>
+    </aside>
+  </div>
+
+  <!-- ==================== FLOATING HIGHLIGHT TOOLBAR ==================== -->
+  <div id="hl-toolbar" class="hl-toolbar" onmousedown="event.preventDefault()">
+    <button type="button" class="hl-swatch hl-sw-green" onclick="applyHighlight('green')" title="主推深绿重点 (Alt+1)">深绿重点</button>
+    <button type="button" class="hl-swatch hl-sw-teal" onclick="applyHighlight('teal')" title="深青考点 (Alt+2)">深青</button>
+    <button type="button" class="hl-swatch hl-sw-red" onclick="applyHighlight('red')" title="深红必背 (Alt+3)">深红</button>
+    <button type="button" class="hl-swatch hl-sw-purple" onclick="applyHighlight('purple')" title="深紫公式 (Alt+4)">深紫</button>
+    <button type="button" class="hl-swatch hl-sw-yellow" onclick="applyHighlight('yellow')" title="经典明黄 (Alt+5)">明黄</button>
+    <span class="hl-toolbar-sep"></span>
+    <button type="button" class="hl-swatch hl-sw-erase" onclick="eraseHighlight()" title="清除选中或点击的重点标记">✕ 擦除</button>
+  </div>
+
+  <!-- ==================== HIGHLIGHTS DRAWER ==================== -->
+  <aside id="hl-drawer" class="hl-drawer" aria-label="我的重点列表">
+    <div class="hl-drawer-head">
+      <span>🖍️ 本讲涂色重点（自动保存）</span>
+      <button type="button" class="tb-btn" onclick="toggleHlDrawer()">关闭</button>
+    </div>
+    <div id="hl-drawer-body" class="hl-drawer-body"></div>
+    <div class="hl-drawer-foot">
+      <button type="button" class="tb-btn" onclick="exportHighlights()">导出备份</button>
+      <button type="button" class="tb-btn" onclick="document.getElementById('hl-import-file').click()">导入恢复</button>
+      <input id="hl-import-file" type="file" accept=".json" style="display:none" onchange="importHighlights(event)" />
+      <button type="button" class="tb-btn" style="margin-left:auto;color:#dc2626" onclick="clearAllHighlights()">清空全部</button>
+    </div>
+  </aside>
+
+  <!-- ==================== IMAGE LIGHTBOX ==================== -->
+  <div id="lightbox" class="lightbox" onclick="closeLightbox(event)">
+    <button type="button" class="lightbox-close" onclick="closeLightbox()">关闭 (Esc)</button>
+    <img id="lb-img" src="" alt="" />
+    <div id="lb-cap" class="lightbox-cap"></div>
+  </div>
+
+  <!-- ==================== PAGE SCRIPTS ==================== -->
+  <script>
+    const PAGE_ID = "lec06";
+    const PAGE_SHORT_TITLE = "非递归预测分析：FIRST、FOLLOW 与 LL(1) 表";
+    const SUBTOC_LIST = [{"id": "lec06-goals", "level": 2, "text": "1. 学习目标"}, {"id": "lec06-prereq", "level": 2, "text": "2. 前置知识与本讲符号约定（务必先看）"}, {"id": "lec06-body", "level": 2, "text": "3. 主体精讲"}, {"id": "lec06-driver", "level": 3, "text": "3.1 表驱动非递归分析器的工作原理（Slide 3–31） 📄 对照原版 PPT 第 5 页"}, {"id": "lec06-first", "level": 3, "text": "3.2 FIRST 集合定义与迭代计算算法（Slide 32–39） 📄 对照原版 PPT 第 33 页"}, {"id": "lec06-follow", "level": 3, "text": "3.3 FOLLOW 集合与跨规则多轮传播（Slide 40–48） 📄 对照原版 PPT 第 41 页"}, {"id": "lec06-table", "level": 3, "text": "3.4 构造 LL(1) 预测分析表、SELECT 集与冲突诊断（Slide 49–59） 📄 对照原版 PPT 第 49 页"}, {"id": "lec06-pitfalls", "level": 2, "text": "4. 易错点与错误诊断"}, {"id": "lec06-methods", "level": 2, "text": "5. 解题方法与标准作答步骤"}, {"id": "lec06-quiz", "level": 2, "text": "6. 自测与练习（题答分离）"}, {"id": "lec06-quick", "level": 2, "text": "7. 快速复习速查表"}, {"id": "lec06-links", "level": 2, "text": "8. 与其他 Lecture 的联系及全页覆盖核对"}];
+    const PPT_DECKS = {"Lec06": {"id": "Lec06", "label": "Lec06 · Nonrecursive Parser", "slides": ["images/Slides/Lec06/slide_01.jpg", "images/Slides/Lec06/slide_02.jpg", "images/Slides/Lec06/slide_03.jpg", "images/Slides/Lec06/slide_04.jpg", "images/Slides/Lec06/slide_05.jpg", "images/Slides/Lec06/slide_06.jpg", "images/Slides/Lec06/slide_07.jpg", "images/Slides/Lec06/slide_08.jpg", "images/Slides/Lec06/slide_09.jpg", "images/Slides/Lec06/slide_10.jpg", "images/Slides/Lec06/slide_11.jpg", "images/Slides/Lec06/slide_12.jpg", "images/Slides/Lec06/slide_13.jpg", "images/Slides/Lec06/slide_14.jpg", "images/Slides/Lec06/slide_15.jpg", "images/Slides/Lec06/slide_16.jpg", "images/Slides/Lec06/slide_17.jpg", "images/Slides/Lec06/slide_18.jpg", "images/Slides/Lec06/slide_19.jpg", "images/Slides/Lec06/slide_20.jpg", "images/Slides/Lec06/slide_21.jpg", "images/Slides/Lec06/slide_22.jpg", "images/Slides/Lec06/slide_23.jpg", "images/Slides/Lec06/slide_24.jpg", "images/Slides/Lec06/slide_25.jpg", "images/Slides/Lec06/slide_26.jpg", "images/Slides/Lec06/slide_27.jpg", "images/Slides/Lec06/slide_28.jpg", "images/Slides/Lec06/slide_29.jpg", "images/Slides/Lec06/slide_30.jpg", "images/Slides/Lec06/slide_31.jpg", "images/Slides/Lec06/slide_32.jpg", "images/Slides/Lec06/slide_33.jpg", "images/Slides/Lec06/slide_34.jpg", "images/Slides/Lec06/slide_35.jpg", "images/Slides/Lec06/slide_36.jpg", "images/Slides/Lec06/slide_37.jpg", "images/Slides/Lec06/slide_38.jpg", "images/Slides/Lec06/slide_39.jpg", "images/Slides/Lec06/slide_40.jpg", "images/Slides/Lec06/slide_41.jpg", "images/Slides/Lec06/slide_42.jpg", "images/Slides/Lec06/slide_43.jpg", "images/Slides/Lec06/slide_44.jpg", "images/Slides/Lec06/slide_45.jpg", "images/Slides/Lec06/slide_46.jpg", "images/Slides/Lec06/slide_47.jpg", "images/Slides/Lec06/slide_48.jpg", "images/Slides/Lec06/slide_49.jpg", "images/Slides/Lec06/slide_50.jpg", "images/Slides/Lec06/slide_51.jpg", "images/Slides/Lec06/slide_52.jpg", "images/Slides/Lec06/slide_53.jpg", "images/Slides/Lec06/slide_54.jpg", "images/Slides/Lec06/slide_55.jpg", "images/Slides/Lec06/slide_56.jpg", "images/Slides/Lec06/slide_57.jpg", "images/Slides/Lec06/slide_58.jpg", "images/Slides/Lec06/slide_59.jpg", "images/Slides/Lec06/slide_60.jpg"]}};
+    const DEFAULT_PPT_DECK = "Lec06";
+
+    let pptOpen = false;
+    let activePptDeck = DEFAULT_PPT_DECK;
+
+    function syncPptButton() {
+      const btn = document.getElementById('ppt-btn');
+      if (!btn) return;
+      const deck = PPT_DECKS[activePptDeck];
+      if (deck && deck.slides) {
+        btn.textContent = pptOpen ? `📊 关闭 PPT (${deck.slides.length}页)` : `📊 原版 PPT (${deck.slides.length}页)`;
+      }
+    }
+
+    function renderPptDeck(deckId, slideNum) {
+      const deck = PPT_DECKS[deckId] || PPT_DECKS[DEFAULT_PPT_DECK];
+      if (!deck) return;
+      activePptDeck = deck.id;
+      const sel = document.getElementById('ppt-select');
+      if (sel) sel.value = deck.id;
+      const total = deck.slides.length;
+      document.getElementById('ppt-total').textContent = String(total);
+      const jumpInput = document.getElementById('ppt-jump');
+      jumpInput.max = String(total);
+      jumpInput.value = String(slideNum || 1);
+
+      const container = document.getElementById('ppt-scroll');
+      container.innerHTML = deck.slides.map((src, i) => {
+        const num = i + 1;
+        const cap = `${deck.label} — 第 ${num} / ${total} 页`;
+        const loadAttr = num <= 8 ? 'loading="eager"' : 'loading="lazy"';
+        return `<div class="ppt-slide-card" id="ppt-slide-${num}">` +
+               `<div class="ppt-slide-bar"><span class="ppt-slide-num">第 ${num} / ${total} 页</span><span>点击图片全屏放大</span></div>` +
+               `<img src="${src}" ${loadAttr} width="1280" height="720" class="zoomable-img ppt-slide-img" alt="${escapeHtml(cap)}" data-caption="${escapeHtml(cap)}" />` +
+               `</div>`;
+      }).join('');
+      if (slideNum && slideNum > 1) {
+        setTimeout(() => jumpPptSlide(slideNum), 60);
+      } else {
+        container.scrollTop = 0;
+      }
+      syncPptButton();
+    }
+
+    function openPptAt(deckId, slideNum) {
+      const targetDeck = (deckId && PPT_DECKS[deckId]) ? deckId : activePptDeck;
+      const needRender = !pptOpen || activePptDeck !== targetDeck || document.getElementById('ppt-scroll').children.length === 0;
+      pptOpen = true;
+      document.documentElement.setAttribute('data-ppt', 'open');
+      const btn = document.getElementById('ppt-btn');
+      if (btn) btn.classList.add('active');
+      if (needRender) {
+        renderPptDeck(targetDeck, slideNum || 1);
+      } else if (slideNum) {
+        jumpPptSlide(slideNum);
+      }
+      syncPptButton();
+    }
+
+    function closePptPane() {
+      pptOpen = false;
+      document.documentElement.setAttribute('data-ppt', 'closed');
+      const btn = document.getElementById('ppt-btn');
+      if (btn) btn.classList.remove('active');
+      syncPptButton();
+    }
+
+    function togglePptPane() {
+      if (pptOpen) closePptPane();
+      else openPptAt(activePptDeck, 1);
+    }
+
+    function selectPptDeck(deckId) {
+      renderPptDeck(deckId, 1);
+    }
+
+    function jumpPptSlide(val) {
+      const deck = PPT_DECKS[activePptDeck];
+      if (!deck) return;
+      const n = Math.max(1, Math.min(deck.slides.length, parseInt(val, 10) || 1));
+      document.getElementById('ppt-jump').value = String(n);
+      const card = document.getElementById(`ppt-slide-${n}`);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function initPptResizer() {
+      const resizer = document.getElementById('ppt-resizer');
+      if (!resizer) return;
+      let dragging = false;
+      resizer.addEventListener('mousedown', (e) => {
+        dragging = true;
+        resizer.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'col-resize';
+        e.preventDefault();
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = Math.max(300, Math.min(window.innerWidth * 0.72, window.innerWidth - e.clientX));
+        document.documentElement.style.setProperty('--ppt-w', `${Math.round(w)}px`);
+      });
+      document.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        resizer.classList.remove('dragging');
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+      });
+    }
+
+    function renderSubToc() {
+      const box = document.getElementById('subtoc-links');
+      if (!box) return;
+      if (!SUBTOC_LIST.length) {
+        box.innerHTML = '<div style="font-size:12px;color:var(--muted)">本页无次级目录</div>';
+        return;
+      }
+      box.innerHTML = SUBTOC_LIST.map(it =>
+        `<a href="#${it.id}" class="lvl-${it.level}">${escapeHtml(it.text)}</a>`
+      ).join('');
+    }
+
+    function printPage() {
+      document.querySelectorAll('details.answer-box').forEach(d => d.setAttribute('open', 'open'));
+      window.print();
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const nxt = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', nxt);
+      document.getElementById('theme-btn').textContent = nxt === 'dark' ? '☀️ 浅色' : '🌙 深色';
+      try { localStorage.setItem('cc_review_theme', nxt); } catch (e) {}
+    }
+
+    function toggleSidebar() {
+      if (window.innerWidth <= 860) {
+        document.getElementById('sidebar').classList.toggle('open');
+      } else {
+        const cur = document.documentElement.getAttribute('data-sb');
+        document.documentElement.setAttribute('data-sb', cur === 'hidden' ? 'open' : 'hidden');
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function copyCode(btn) {
+      const pre = btn.closest('.code-wrap').querySelector('pre');
+      const txt = pre ? pre.innerText : '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          const old = btn.textContent;
+          btn.textContent = '已复制';
+          setTimeout(() => btn.textContent = old, 1400);
+        });
+      }
+    }
+
+    function openLightbox(src, cap) {
+      const lb = document.getElementById('lightbox');
+      document.getElementById('lb-img').src = src;
+      document.getElementById('lb-cap').textContent = cap || '';
+      lb.classList.add('open');
+    }
+    function closeLightbox(ev) {
+      if (!ev || ev.target.id === 'lightbox' || ev.target.id === 'lb-img' || ev.target.classList.contains('lightbox-close')) {
+        document.getElementById('lightbox').classList.remove('open');
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const img = e.target.closest('.zoomable-img');
+      if (img) {
+        openLightbox(img.getAttribute('src'), img.getAttribute('data-caption') || img.getAttribute('alt'));
+        return;
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        hideHlToolbar();
+        document.getElementById('hl-drawer').classList.remove('open');
+        document.getElementById('search-results').classList.remove('open');
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('global-search').focus();
+      }
+      if (e.altKey && document.getElementById('hl-toolbar').classList.contains('open')) {
+        const map = { '1': 'green', '2': 'teal', '3': 'red', '4': 'purple', '5': 'yellow' };
+        if (map[e.key]) {
+          e.preventDefault();
+          applyHighlight(map[e.key]);
+        }
+      }
+    });
+
+    // ==================== Full-Page Instant Search ====================
+    const searchInput = document.getElementById('global-search');
+    const searchBox = document.getElementById('search-results');
+    let searchIndex = null;
+
+    function buildSearchIndex() {
+      if (searchIndex) return searchIndex;
+      searchIndex = [];
+      const sec = document.querySelector('.chapter-sec');
+      if (!sec) return searchIndex;
+      let idx = 0;
+      sec.querySelectorAll('h2, h3, h4, p, li, td, pre').forEach(node => {
+        const txt = node.innerText.replace(/\s+/g, ' ').trim();
+        if (txt.length < 2) return;
+        if (!node.id) node.id = `sr-b${++idx}`;
+        let heading = '本讲正文';
+        const h2 = node.closest('.prose') ? null : null;
+        searchIndex.push({ nodeId: node.id, text: txt, lower: txt.toLowerCase(), tag: node.tagName });
+      });
+      return searchIndex;
+    }
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        searchBox.classList.remove('open');
+        searchBox.innerHTML = '';
+        return;
+      }
+      const idx = buildSearchIndex();
+      const hits = [];
+      for (let i = 0; i < idx.length && hits.length < 30; i++) {
+        const pos = idx[i].lower.indexOf(q);
+        if (pos !== -1) hits.push({ item: idx[i], pos });
+      }
+      if (!hits.length) {
+        searchBox.innerHTML = '<div style="padding:14px;font-size:13px;color:var(--muted);text-align:center">未找到匹配内容</div>';
+        searchBox.classList.add('open');
+        return;
+      }
+      const escRe = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      searchBox.innerHTML = hits.map(h => {
+        const s = h.item.text;
+        const st = Math.max(0, h.pos - 24);
+        const en = Math.min(s.length, h.pos + q.length + 48);
+        const rawSnip = (st > 0 ? '…' : '') + s.slice(st, en) + (en < s.length ? '…' : '');
+        const safeSnip = escapeHtml(rawSnip).replace(escRe, m => `<mark>${m}</mark>`);
+        return `<button type="button" class="search-hit" onclick="jumpHit('${h.item.nodeId}')">` +
+               `<div class="search-hit-sec">${escapeHtml(PAGE_SHORT_TITLE)} · ${escapeHtml(h.item.tag)}</div>` +
+               `<div class="search-hit-snip">${safeSnip}</div></button>`;
+      }).join('');
+      searchBox.classList.add('open');
+    });
+
+    function jumpHit(nodeId) {
+      searchBox.classList.remove('open');
+      const target = document.getElementById(nodeId);
+      if (!target) return;
+      const det = target.closest('details.answer-box');
+      if (det) det.setAttribute('open', 'open');
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('search-flash');
+      setTimeout(() => target.classList.remove('search-flash'), 2200);
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-box')) searchBox.classList.remove('open');
+    });
+
+    // ==================== KaTeX + Compiler Theory Offline Fallback ====================
+    function fallbackTexToHtml(tex) {
+      let s = escapeHtml(tex);
+      const syms = [
+        [/\\varepsilon/g, 'ε'], [/\\epsilon/g, 'ε'], [/\\emptyset/g, '∅'],
+        [/\\times/g, '×'], [/\\cdot/g, '·'], [/\\bullet/g, '•'],
+        [/\\approx/g, '≈'], [/\\pm/g, '±'],
+        [/\\le(?![a-z])/g, '≤'], [/\\ge(?![a-z])/g, '≥'], [/\\neq/g, '≠'],
+        [/\\cup/g, '∪'], [/\\cap/g, '∩'], [/\\setminus/g, '∖'],
+        [/\\subseteq/g, '⊆'], [/\\subset/g, '⊂'], [/\\notin/g, '∉'], [/\\in(?![a-z])/g, '∈'],
+        [/\\forall/g, '∀'], [/\\exists/g, '∃'], [/\\neg/g, '¬'], [/\\land/g, '∧'], [/\\lor/g, '∨'],
+        [/\\vdash/g, '⊢'], [/\\models/g, '⊨'],
+        [/\\implies/g, '⇒'], [/\\Rightarrow/g, '⇒'], [/\\iff/g, '⇔'], [/\\Leftrightarrow/g, '⇔'],
+        [/\\to(?![a-z])/g, '→'], [/\\rightarrow/g, '→'], [/\\leftarrow/g, '←'],
+        [/\\uparrow/g, '↑'], [/\\downarrow/g, '↓'],
+        [/\\Sigma/g, 'Σ'], [/\\Gamma/g, 'Γ'], [/\\Delta/g, 'Δ'], [/\\delta/g, 'δ'],
+        [/\\alpha/g, 'α'], [/\\beta/g, 'β'], [/\\gamma/g, 'γ'], [/\\lambda/g, 'λ'],
+        [/\\mu/g, 'μ'], [/\\Omega/g, 'Ω'], [/\\pi/g, 'π'], [/\\theta/g, 'θ'], [/\\omega/g, 'ω'],
+        [/\\mathcal\{P\}/g, '𝒫'], [/\\mathcal\{L\}/g, 'ℒ'],
+        [/\\ldots/g, '…'], [/\\cdots/g, '⋯'], [/\\dots/g, '…'],
+        [/\\mid/g, '|'], [/\\{/g, '{'], [/\\}/g, '}'],
+        [/\\left/g, ''], [/\\right/g, ''],
+        [/\\,|\\;|\\:|\\!/g, ' '], [/\\ /g, ' '],
+      ];
+      syms.forEach(([re, rep]) => { s = s.replace(re, rep); });
+      s = s.replace(/\\(?:text|mathbf|mathrm|textbf|mathit|operatorname|mathsf)\{([^}]+)\}/g, '$1');
+      s = s.replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>');
+      s = s.replace(/\\sqrt\{([^}]+)\}/g, '√($1)');
+      for (let k = 0; k < 3; k++) {
+        s = s.replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="mfrac"><span class="mnum">$1</span><span class="mden">$2</span></span>');
+      }
+      s = s.replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([0-9a-zA-Z*+′]+)/g, '<sup>$1</sup>');
+      s = s.replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([0-9a-zA-Z′]+)/g, '<sub>$1</sub>');
+      s = s.replace(/\\/g, '');
+      return s;
+    }
+
+    function renderAllMath() {
+      const hasKatex = (typeof window.katex !== 'undefined' && typeof window.katex.render === 'function');
+      document.querySelectorAll('.math-display, .math-inline').forEach(el => {
+        const tex = el.getAttribute('data-tex');
+        if (!tex) return;
+        const isDisplay = el.classList.contains('math-display');
+        if (hasKatex) {
+          try {
+            window.katex.render(tex, el, { displayMode: isDisplay, throwOnError: false });
+            return;
+          } catch (err) {}
+        }
+        el.classList.add('math-fallback');
+        el.innerHTML = fallbackTexToHtml(tex);
+      });
+    }
+
+    // ==================== Word-Style Highlighter Engine ====================
+    const HL_STORAGE_KEY = 'cc_review_hl_' + PAGE_ID;
+    const HL_COLOR_HEX = {
+      green: '#15803d',
+      teal: '#0f766e',
+      red: '#b91c1c',
+      purple: '#6d28d9',
+      yellow: '#eab308'
+    };
+    let savedHighlights = [];
+    let activeRange = null;
+    let activeMarkId = null;
+
+    function initHighlightBlocks() {
+      const sec = document.querySelector('.chapter-sec');
+      if (!sec) return;
+      let idx = 0;
+      sec.querySelectorAll('.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose p, .prose li, .prose td, .prose th, .prose figcaption').forEach(el => {
+        el.setAttribute('data-hl-blk', `${PAGE_ID}-hb${++idx}`);
+      });
+    }
+
+    function getHighlightableTextNodes(blk) {
+      const nodes = [];
+      const walker = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p) return NodeFilter.FILTER_REJECT;
+          if (p.closest('.katex-mathml, .code-head, .copy-btn, button, script, style')) return NodeFilter.FILTER_REJECT;
+          if (p.closest('[data-hl-blk]') !== blk) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let cur;
+      while ((cur = walker.nextNode())) nodes.push(cur);
+      return nodes;
+    }
+
+    function positionHlToolbar(rect) {
+      const tb = document.getElementById('hl-toolbar');
+      tb.classList.add('open');
+      const halfW = Math.max(190, tb.offsetWidth / 2);
+      const cx = Math.min(window.innerWidth - halfW - 10, Math.max(halfW + 10, rect.left + rect.width / 2));
+      let top = rect.top - 10;
+      if (top < 108) {
+        tb.style.transform = 'translate(-50%, 0%)';
+        top = rect.bottom + 10;
+      } else {
+        tb.style.transform = 'translate(-50%, -100%)';
+      }
+      tb.style.left = `${cx}px`;
+      tb.style.top = `${top}px`;
+    }
+
+    function hideHlToolbar() {
+      document.getElementById('hl-toolbar').classList.remove('open');
+      activeRange = null;
+      activeMarkId = null;
+    }
+
+    function unwrapMark(mark) {
+      const parent = mark.parentNode;
+      if (!parent) return;
+      while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+      parent.removeChild(mark);
+      parent.normalize();
+    }
+
+    function wrapTextNodeSlice(textNode, s, e, hlId, color) {
+      if (s < 0) s = 0;
+      if (e > textNode.nodeValue.length) e = textNode.nodeValue.length;
+      if (s >= e) return null;
+      let target = textNode;
+      if (s > 0) {
+        target = target.splitText(s);
+        e -= s;
+      }
+      if (e < target.nodeValue.length) {
+        target.splitText(e);
+      }
+      const p = target.parentNode;
+      if (p && p.classList && p.classList.contains('hl-mark')) {
+        if (target.previousSibling) {
+          const beforeMark = p.cloneNode(false);
+          while (p.firstChild && p.firstChild !== target) beforeMark.appendChild(p.firstChild);
+          p.parentNode.insertBefore(beforeMark, p);
+        }
+        if (target.nextSibling) {
+          const afterMark = p.cloneNode(false);
+          while (target.nextSibling) afterMark.appendChild(target.nextSibling);
+          p.parentNode.insertBefore(afterMark, p.nextSibling);
+        }
+        p.className = `hl-mark hl-${color}`;
+        p.setAttribute('data-color', color);
+        p.setAttribute('data-hl-id', hlId);
+        return p;
+      }
+      const mark = document.createElement('mark');
+      mark.className = `hl-mark hl-${color}`;
+      mark.setAttribute('data-hl-id', hlId);
+      mark.setAttribute('data-color', color);
+      p.insertBefore(mark, target);
+      mark.appendChild(target);
+      return mark;
+    }
+
+    function saveHighlightsToDisk() {
+      try { localStorage.setItem(HL_STORAGE_KEY, JSON.stringify(savedHighlights)); } catch (e) {}
+      renderHlDrawer();
+    }
+
+    function applyHighlight(color) {
+      if (activeMarkId) {
+        document.querySelectorAll(`mark.hl-mark[data-hl-id="${activeMarkId}"]`).forEach(m => {
+          m.className = `hl-mark hl-${color}`;
+          m.setAttribute('data-color', color);
+        });
+        const rec = savedHighlights.find(h => h.id === activeMarkId);
+        if (rec) rec.color = color;
+        saveHighlightsToDisk();
+        hideHlToolbar();
+        return;
+      }
+      if (!activeRange) return;
+      const prose = document.querySelector('.chapter-sec .prose');
+      if (!prose) return;
+      const slices = [];
+      const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest('.katex-mathml, .code-head, .copy-btn, button, script, style')) return NodeFilter.FILTER_REJECT;
+          if (!activeRange.intersectsNode(n)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let n;
+      while ((n = walker.nextNode())) {
+        let s = (n === activeRange.startContainer) ? activeRange.startOffset : 0;
+        let e = (n === activeRange.endContainer) ? activeRange.endOffset : n.nodeValue.length;
+        if (s < e) {
+          const blk = n.parentElement.closest('[data-hl-blk]');
+          slices.push({ node: n, s, e, blk });
+        }
+      }
+      if (!slices.length) { hideHlToolbar(); return; }
+
+      const blkBounds = new Map();
+      slices.forEach(sl => {
+        if (!sl.blk) return;
+        const blkId = sl.blk.getAttribute('data-hl-blk');
+        const allNodes = getHighlightableTextNodes(sl.blk);
+        let acc = 0;
+        for (const tn of allNodes) {
+          if (tn === sl.node) {
+            const absS = acc + sl.s;
+            const absE = acc + sl.e;
+            const prev = blkBounds.get(blkId);
+            if (!prev) blkBounds.set(blkId, { blk: sl.blk, blkId, start: absS, end: absE });
+            else {
+              prev.start = Math.min(prev.start, absS);
+              prev.end = Math.max(prev.end, absE);
+            }
+            break;
+          }
+          acc += tn.nodeValue.length;
+        }
+      });
+
+      const segs = [];
+      blkBounds.forEach(info => {
+        const fullTxt = getHighlightableTextNodes(info.blk).map(t => t.nodeValue).join('');
+        const exact = fullTxt.slice(info.start, info.end);
+        if (exact.trim()) segs.push({ blkId: info.blkId, start: info.start, end: info.end, exact });
+      });
+
+      const hlId = 'hl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const quoteText = slices.map(sl => sl.node.nodeValue.slice(sl.s, sl.e)).join('').replace(/\s+/g, ' ').trim();
+      slices.forEach(sl => wrapTextNodeSlice(sl.node, sl.s, sl.e, hlId, color));
+
+      if (quoteText) {
+        savedHighlights.unshift({ id: hlId, secTitle: PAGE_SHORT_TITLE, color, text: quoteText.slice(0, 160), segs });
+        saveHighlightsToDisk();
+      }
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      hideHlToolbar();
+    }
+
+    function eraseHighlight() {
+      if (activeMarkId) {
+        removeHighlightById(activeMarkId);
+        hideHlToolbar();
+        return;
+      }
+      if (!activeRange) return;
+      const toRemoveIds = new Set();
+      document.querySelectorAll('mark.hl-mark').forEach(m => {
+        try {
+          if (activeRange.intersectsNode(m)) {
+            const id = m.getAttribute('data-hl-id');
+            if (id) toRemoveIds.add(id);
+            unwrapMark(m);
+          }
+        } catch (err) {}
+      });
+      if (toRemoveIds.size) {
+        savedHighlights = savedHighlights.filter(h => !toRemoveIds.has(h.id));
+        saveHighlightsToDisk();
+      }
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      hideHlToolbar();
+    }
+
+    function removeHighlightById(hlId) {
+      document.querySelectorAll(`mark.hl-mark[data-hl-id="${hlId}"]`).forEach(m => unwrapMark(m));
+      savedHighlights = savedHighlights.filter(h => h.id !== hlId);
+      saveHighlightsToDisk();
+    }
+
+    function applySegmentToDom(seg, hlId, color) {
+      const blk = document.querySelector(`[data-hl-blk="${seg.blkId}"]`);
+      if (!blk) return;
+      const nodes = getHighlightableTextNodes(blk);
+      const fullTxt = nodes.map(t => t.nodeValue).join('');
+      let start = seg.start;
+      let end = seg.end;
+      if (seg.exact && fullTxt.slice(start, end) !== seg.exact) {
+        const found = fullTxt.indexOf(seg.exact);
+        if (found === -1) return;
+        start = found;
+        end = found + seg.exact.length;
+      }
+      const targets = [];
+      let acc = 0;
+      for (const tn of nodes) {
+        const len = tn.nodeValue.length;
+        const ns = Math.max(start, acc);
+        const ne = Math.min(end, acc + len);
+        if (ns < ne) targets.push({ node: tn, s: ns - acc, e: ne - acc });
+        acc += len;
+      }
+      targets.forEach(t => wrapTextNodeSlice(t.node, t.s, t.e, hlId, color));
+    }
+
+    function restoreAllHighlights() {
+      try {
+        const raw = localStorage.getItem(HL_STORAGE_KEY);
+        if (!raw) { renderHlDrawer(); return; }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return;
+        savedHighlights = parsed;
+        [...savedHighlights].reverse().forEach(h => {
+          (h.segs || []).forEach(seg => applySegmentToDom(seg, h.id, h.color || 'green'));
+        });
+      } catch (e) {}
+      renderHlDrawer();
+    }
+
+    function renderHlDrawer() {
+      document.getElementById('hl-count').textContent = String(savedHighlights.length);
+      const body = document.getElementById('hl-drawer-body');
+      if (!savedHighlights.length) {
+        body.innerHTML = '<div style="padding:20px 10px;text-align:center;font-size:13px;color:var(--muted);line-height:1.7">本讲还没有标记任何重点。<br/><strong>用法：</strong>在正文中用鼠标框选任意文字，松开后在弹出工具栏点击<strong>「深绿重点」</strong>（或其它颜色）即可涂色并自动保存！</div>';
+        return;
+      }
+      body.innerHTML = savedHighlights.map(h => {
+        const dotCol = HL_COLOR_HEX[h.color] || '#15803d';
+        return `<div class="hl-card" onclick="jumpToHighlight('${h.id}')">` +
+               `<div class="hl-card-top"><span><span class="hl-dot" style="background:${dotCol}"></span>${escapeHtml(h.secTitle || PAGE_SHORT_TITLE)}</span>` +
+               `<button type="button" class="hl-del-btn" title="删除此条标记" onclick="event.stopPropagation();removeHighlightById('${h.id}')">×</button></div>` +
+               `<div class="hl-card-txt">${escapeHtml(h.text)}</div></div>`;
+      }).join('');
+    }
+
+    function toggleHlDrawer() {
+      document.getElementById('hl-drawer').classList.toggle('open');
+    }
+
+    function jumpToHighlight(hlId) {
+      const el = document.querySelector(`mark.hl-mark[data-hl-id="${hlId}"]`);
+      if (el) {
+        const det = el.closest('details.answer-box');
+        if (det) det.setAttribute('open', 'open');
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.outline = '3px solid #f59e0b';
+        setTimeout(() => { el.style.outline = ''; }, 1600);
+      }
+    }
+
+    function exportHighlights() {
+      const blob = new Blob([JSON.stringify(savedHighlights, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CC_${PAGE_ID}_重点标记备份.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function importHighlights(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const arr = JSON.parse(String(reader.result || '[]'));
+          if (!Array.isArray(arr)) return;
+          document.querySelectorAll('mark.hl-mark').forEach(m => unwrapMark(m));
+          savedHighlights = arr;
+          [...savedHighlights].reverse().forEach(h => {
+            (h.segs || []).forEach(seg => applySegmentToDom(seg, h.id, h.color || 'green'));
+          });
+          saveHighlightsToDisk();
+        } catch (err) {
+          alert('导入失败：JSON 文件格式不正确。');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    function clearAllHighlights() {
+      if (!savedHighlights.length) return;
+      if (!confirm(`确定清空本页全部 ${savedHighlights.length} 条重点标记吗？`)) return;
+      document.querySelectorAll('mark.hl-mark').forEach(m => unwrapMark(m));
+      savedHighlights = [];
+      saveHighlightsToDisk();
+    }
+
+    document.addEventListener('mouseup', (e) => {
+      if (e.target.closest('#hl-toolbar') || e.target.closest('#hl-drawer') || e.target.closest('.topbar')) return;
+      setTimeout(() => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const txt = sel.toString().trim();
+          const stEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+          const enEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+          if (txt.length > 0 && stEl && enEl && stEl.closest('.prose') && enEl.closest('.prose')) {
+            activeRange = range.cloneRange();
+            activeMarkId = null;
+            const rect = range.getBoundingClientRect();
+            if (rect.width > 0 || rect.height > 0) {
+              positionHlToolbar(rect);
+              return;
+            }
+          }
+        }
+        const clickedMark = e.target.closest('mark.hl-mark');
+        if (clickedMark) {
+          activeMarkId = clickedMark.getAttribute('data-hl-id');
+          activeRange = null;
+          positionHlToolbar(clickedMark.getBoundingClientRect());
+          return;
+        }
+        hideHlToolbar();
+      }, 15);
+    });
+
+    window.addEventListener('scroll', () => {
+      if (document.getElementById('hl-toolbar').classList.contains('open')) hideHlToolbar();
+    }, { passive: true });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = localStorage.getItem('cc_review_theme');
+        if (saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.getElementById('theme-btn').textContent = '☀️ 浅色';
+        }
+      } catch (e) {}
+      initHighlightBlocks();
+      initPptResizer();
+      renderSubToc();
+      syncPptButton();
+      let tries = 0;
+      const poll = setInterval(() => {
+        tries++;
+        if (typeof window.katex !== 'undefined' || tries >= 12) {
+          clearInterval(poll);
+          renderAllMath();
+          restoreAllHighlights();
+        }
+      }, 100);
+    });
+
+  </script>
+</body>
+</html>

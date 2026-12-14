@@ -1,0 +1,2269 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-ppt="closed" data-sb="open">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lecture 10 语法制导翻译与属性文法 · COMP3173 编译原理复习</title>
+  <!-- Online KaTeX (auto-falls back cleanly offline via built-in JS formatter) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-fg: #b91c1c;
+      --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+      --radius: 10px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --text-2: #cbd5e1;
+      --muted: #94a3b8;
+      --primary: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, .15);
+      --primary-border: rgba(96, 165, 250, .35);
+      --code-bg: #090d16;
+      --code-fg: #e2e8f0;
+      --inline-code-bg: #1e293b;
+      --inline-code-fg: #fca5a5;
+      --shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      font-size: 15px;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-title {
+      font-weight: 800;
+      font-size: 15.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-title:hover { color: var(--primary); }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .search-box {
+      position: relative;
+      width: 240px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 7px 12px 7px 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color .15s, background .15s;
+    }
+    .search-box input:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+    .search-ico {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 440px;
+      max-width: 92vw;
+      max-height: 440px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, .22);
+      display: none;
+      z-index: 100;
+    }
+    .search-dropdown.open { display: block; }
+    .search-hit {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .search-hit:hover { background: var(--primary-soft); }
+    .search-hit-sec {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 3px;
+    }
+    .search-hit-snip {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+    .search-hit mark {
+      background: #fef08a;
+      color: #713f12;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    .tb-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s;
+    }
+    .tb-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .tb-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    /* Layout Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 285px minmax(0, 1fr) 235px;
+      min-height: calc(100vh - 58px);
+    }
+    .sidebar {
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px 10px 28px;
+    }
+    .nav-group { margin-bottom: 16px; }
+    .nav-group-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 4px 10px 6px;
+      letter-spacing: .02em;
+    }
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      text-align: left;
+      text-decoration: none;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 3px;
+      cursor: pointer;
+      color: var(--text-2);
+      font-size: 12.8px;
+      line-height: 1.38;
+      transition: all .12s;
+    }
+    .nav-item:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .nav-item.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .nav-badge {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin-top: 1px;
+    }
+    .nav-badge-summary { background: #fef3c7; color: #92400e; }
+    .nav-badge-lectures { background: #dbeafe; color: #1e40af; }
+    [data-theme="dark"] .nav-badge-summary { background: rgba(245, 158, 11, .2); color: #fcd34d; }
+    [data-theme="dark"] .nav-badge-lectures { background: rgba(59, 130, 246, .22); color: #93c5fd; }
+
+    /* Right Mini-TOC */
+    .subtoc {
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+      padding: 18px 14px 28px;
+      border-left: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .subtoc-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    .subtoc a {
+      display: block;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 12.2px;
+      line-height: 1.45;
+      padding: 4px 6px;
+      border-radius: 6px;
+      margin-bottom: 2px;
+      border-left: 2px solid transparent;
+    }
+    .subtoc a.lvl-3 { padding-left: 16px; font-size: 11.7px; }
+    .subtoc a:hover {
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-left-color: var(--primary);
+    }
+
+    /* Main Content Area */
+    .main {
+      padding: 26px 32px 64px;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      min-width: 0;
+    }
+    .chapter-sec {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 34px 30px;
+      box-shadow: var(--shadow);
+    }
+    .chap-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .chap-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .chap-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .chap-badge-summary { background: #fef3c7; color: #92400e; }
+    .chap-badge-lectures { background: #dbeafe; color: #1e40af; }
+    [data-theme="dark"] .chap-badge-summary { background: rgba(245, 158, 11, .2); color: #fcd34d; }
+    [data-theme="dark"] .chap-badge-lectures { background: rgba(59, 130, 246, .22); color: #93c5fd; }
+    .chap-file { font-size: 12px; color: var(--muted); font-family: Consolas, monospace; }
+
+    /* Prose Typography */
+    .prose h1 {
+      font-size: 24px;
+      line-height: 1.35;
+      margin: 0 0 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--primary-border);
+      color: var(--text);
+    }
+    .prose h2 {
+      font-size: 19px;
+      margin: 30px 0 12px;
+      padding: 7px 12px;
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      scroll-margin-top: 72px;
+    }
+    .prose h3 {
+      font-size: 16.5px;
+      margin: 22px 0 10px;
+      color: var(--primary);
+      scroll-margin-top: 72px;
+    }
+    .prose h4 {
+      font-size: 15px;
+      margin: 18px 0 8px;
+      color: var(--text);
+    }
+    .prose h5 {
+      font-size: 14.2px;
+      margin: 14px 0 6px;
+      color: var(--text-2);
+    }
+    .prose p { margin: 0 0 11px; color: var(--text-2); }
+    .prose ul, .prose ol { margin: 6px 0 12px; padding-left: 24px; color: var(--text-2); }
+    .prose li { margin-bottom: 5px; }
+    .prose strong { color: var(--text); }
+    .prose hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+    .prose code {
+      font-family: "JetBrains Mono", Consolas, "Cascadia Code", monospace;
+      font-size: 0.89em;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-fg);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+    }
+    .prose a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .prose a:hover { text-decoration: underline; }
+
+    /* Step Cards / Concept Layout */
+    .concept-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0 18px;
+      background: var(--surface);
+    }
+    .source-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin: 2px 6px 8px 0;
+    }
+    .supp-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #6d28d9;
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin: 2px 6px 8px 0;
+    }
+    [data-theme="dark"] .supp-tag {
+      color: #c4b5fd;
+      background: rgba(124, 58, 237, .18);
+      border-color: rgba(167, 139, 250, .35);
+    }
+
+    /* Blockquotes & GitHub Alerts */
+    .prose blockquote {
+      margin: 14px 0;
+      padding: 11px 16px;
+      border-left: 4px solid var(--primary);
+      background: var(--surface-2);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-2);
+    }
+    .prose blockquote p:last-child { margin-bottom: 0; }
+    .gh-alert-title { font-weight: 800; font-size: 13.5px; margin-bottom: 6px; }
+    .gh-alert-warning { border-left-color: #d97706 !important; background: #fffbeb !important; }
+    .gh-alert-warning .gh-alert-title { color: #b45309; }
+    .gh-alert-caution { border-left-color: #dc2626 !important; background: #fef2f2 !important; }
+    .gh-alert-caution .gh-alert-title { color: #b91c1c; }
+    .gh-alert-important { border-left-color: #7c3aed !important; background: #f5f3ff !important; }
+    .gh-alert-important .gh-alert-title { color: #6d28d9; }
+    .gh-alert-tip { border-left-color: #16a34a !important; background: #f0fdf4 !important; }
+    .gh-alert-tip .gh-alert-title { color: #15803d; }
+    .gh-alert-note { border-left-color: #2563eb !important; background: #eff6ff !important; }
+    .gh-alert-note .gh-alert-title { color: #1d4ed8; }
+    [data-theme="dark"] .gh-alert-warning { background: rgba(217, 119, 6, .14) !important; }
+    [data-theme="dark"] .gh-alert-caution { background: rgba(220, 38, 38, .14) !important; }
+    [data-theme="dark"] .gh-alert-important { background: rgba(124, 58, 237, .14) !important; }
+    [data-theme="dark"] .gh-alert-tip { background: rgba(22, 163, 74, .14) !important; }
+    [data-theme="dark"] .gh-alert-note { background: rgba(37, 99, 235, .14) !important; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .prose table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .prose th {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    .prose td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text-2);
+    }
+    .prose tr:last-child td { border-bottom: none; }
+    .prose tbody tr:hover { background: var(--primary-soft); }
+    .conflict-cell { background: #fef2f2; color: #b91c1c; font-weight: 700; }
+    [data-theme="dark"] .conflict-cell { background: rgba(220, 38, 38, .22); color: #fca5a5; }
+
+    /* Code Blocks */
+    .code-wrap {
+      margin: 14px 0 16px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      background: var(--code-bg);
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .copy-btn {
+      background: rgba(255, 255, 255, .1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 5px;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, .22); }
+    .code-pre {
+      margin: 0;
+      padding: 13px 15px;
+      overflow-x: auto;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.62;
+      color: var(--code-fg);
+    }
+    .code-pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    /* Knowledge Map Native Flow */
+    .km-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 8px;
+      margin: 16px 0 18px;
+      padding: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .km-card {
+      flex: 1 1 155px;
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      box-shadow: var(--shadow);
+    }
+    .km-badge {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .km-title { font-size: 12.5px; font-weight: 800; color: var(--text); line-height: 1.35; }
+    .km-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+    .km-arrow {
+      display: flex;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    /* Answer Details (题答分离) */
+    details.answer-box {
+      border: 1px solid var(--primary-border);
+      background: var(--surface-2);
+      border-radius: 10px;
+      margin: 10px 0 18px;
+      overflow: hidden;
+    }
+    details.answer-box > summary {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+    details.answer-box > summary::-webkit-details-marker { display: none; }
+    details.answer-box > summary::before {
+      content: "▶";
+      font-size: 11px;
+      transition: transform .15s;
+    }
+    details.answer-box[open] > summary::before {
+      transform: rotate(90deg);
+    }
+    details.answer-box[open] > summary {
+      border-bottom: 1px solid var(--primary-border);
+    }
+    .answer-body {
+      padding: 14px 16px;
+      background: var(--surface);
+      color: var(--text-2);
+    }
+
+    /* Figures & Inline SVG */
+    .doc-figure {
+      margin: 16px 0 18px;
+      padding: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .svg-canvas {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+    .inline-svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .zoomable-img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      background: #ffffff;
+      cursor: zoom-in;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+      transition: transform .15s;
+    }
+    .zoomable-img:hover { transform: scale(1.006); }
+    .doc-figure figcaption {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Math Styling */
+    .math-display {
+      overflow-x: auto;
+      margin: 12px 0;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border-radius: 8px;
+      text-align: center;
+      font-size: 15.5px;
+    }
+    .math-inline { font-size: 1.02em; }
+    .math-fallback .mfrac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      font-size: 0.9em;
+    }
+    .math-fallback .mnum { border-bottom: 1px solid currentColor; padding: 0 4px; line-height: 1.25; }
+    .math-fallback .mden { padding: 0 4px; line-height: 1.25; }
+
+    /* Chapter Pager */
+    .chap-pager {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .pager-spacer { flex: 1; }
+    .pager-btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 9px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pager-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    /* Index Grid Cards */
+    .lec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+      margin: 16px 0 22px;
+    }
+    .lec-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      transition: border-color .15s, transform .12s;
+    }
+    .lec-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      text-decoration: none;
+    }
+    .lec-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .lec-card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.38;
+    }
+    .lec-card-desc {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+    .lec-card-foot {
+      margin-top: auto;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(2, 6, 23, .88);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 84vh;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+      cursor: zoom-out;
+    }
+    .lightbox-cap {
+      color: #e2e8f0;
+      font-size: 13.5px;
+      margin-top: 12px;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .lightbox-close {
+      position: fixed;
+      top: 16px;
+      right: 22px;
+      background: rgba(255, 255, 255, .15);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .search-flash { animation: flashBg 2.2s ease; }
+    @keyframes flashBg {
+      0%, 25% { background: #fef08a; color: #111827; }
+      100% { background: transparent; }
+    }
+
+    /* Word-Style Highlighter Marks */
+    .hl-mark {
+      padding: 1px 4px;
+      border-radius: 4px;
+      cursor: pointer;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      transition: filter .12s, outline-color .12s;
+    }
+    .hl-mark:hover {
+      filter: brightness(1.08);
+      outline: 2px solid rgba(15, 23, 42, .35);
+    }
+    [data-theme="dark"] .hl-mark:hover {
+      outline: 2px solid rgba(255, 255, 255, .45);
+    }
+    .hl-mark.hl-green, .hl-mark.hl-green * { background: #15803d !important; color: #ffffff !important; font-weight: 600; }
+    [data-theme="dark"] .hl-mark.hl-green, [data-theme="dark"] .hl-mark.hl-green * { background: #166534 !important; color: #f8fafc !important; }
+    .hl-mark.hl-teal, .hl-mark.hl-teal * { background: #0f766e !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-red, .hl-mark.hl-red * { background: #b91c1c !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-purple, .hl-mark.hl-purple * { background: #6d28d9 !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-yellow, .hl-mark.hl-yellow * { background: #fde047 !important; color: #0f172a !important; }
+    .prose code .hl-mark { padding: 0 3px; border-radius: 3px; }
+
+    /* Floating Word-Style Selection Toolbar */
+    .hl-toolbar {
+      position: fixed;
+      z-index: 160;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(2, 6, 23, .38);
+      transform: translate(-50%, -100%);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .hl-toolbar.open { display: flex; }
+    .hl-toolbar-sep { width: 1px; height: 18px; background: #334155; margin: 0 2px; }
+    .hl-swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, .28);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+      transition: transform .1s, border-color .1s;
+    }
+    .hl-swatch:hover { transform: scale(1.06); border-color: #ffffff; }
+    .hl-sw-green { background: #15803d; }
+    .hl-sw-teal { background: #0f766e; }
+    .hl-sw-red { background: #b91c1c; }
+    .hl-sw-purple { background: #6d28d9; }
+    .hl-sw-yellow { background: #fde047; color: #0f172a; }
+    .hl-sw-erase { background: rgba(255, 255, 255, .12); color: #e2e8f0; border-color: rgba(255, 255, 255, .2); }
+    .hl-sw-erase:hover { background: #dc2626; color: #ffffff; }
+
+    /* Highlights Drawer Panel */
+    .hl-drawer {
+      position: fixed;
+      top: 58px;
+      right: 0;
+      width: 360px;
+      max-width: 92vw;
+      height: calc(100vh - 58px);
+      z-index: 140;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: -8px 0 32px rgba(2, 6, 23, .22);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(105%);
+      transition: transform .22s ease;
+    }
+    .hl-drawer.open { transform: translateX(0); }
+    .hl-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .hl-drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hl-drawer-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .hl-card {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: border-color .12s;
+    }
+    .hl-card:hover { border-color: var(--primary); }
+    .hl-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .hl-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .hl-card-txt { font-size: 12.8px; color: var(--text); line-height: 1.48; word-break: break-word; }
+    .hl-del-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 800; padding: 0 4px; border-radius: 4px; }
+    .hl-del-btn:hover { background: #fee2e2; color: #b91c1c; }
+
+    /* Side-by-Side Continuous Original PPT Pane */
+    .chap-ppt-btn {
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .14s;
+      margin: 2px 4px;
+    }
+    .chap-ppt-btn:hover { background: var(--primary); color: #ffffff; }
+    .tb-btn-ppt { border-color: #15803d; color: #15803d; background: rgba(21, 128, 61, .08); }
+    [data-theme="dark"] .tb-btn-ppt { border-color: #4ade80; color: #4ade80; background: rgba(74, 222, 128, .12); }
+    .tb-btn-ppt:hover, .tb-btn-ppt.active { background: #15803d; border-color: #15803d; color: #ffffff; }
+
+    .ppt-resizer {
+      display: none;
+      width: 6px;
+      cursor: col-resize;
+      background: var(--border);
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      z-index: 30;
+      transition: background .15s;
+    }
+    .ppt-resizer:hover, .ppt-resizer.dragging { background: var(--primary); }
+    .ppt-pane {
+      display: none;
+      flex-direction: column;
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      background: var(--surface-2);
+      border-left: 1px solid var(--border);
+      min-width: 0;
+      overflow: hidden;
+    }
+    .ppt-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .ppt-select {
+      flex: 1 1 180px;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+    .ppt-select:focus { border-color: var(--primary); }
+    .ppt-jump-wrap { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .ppt-jump-input {
+      width: 48px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .ppt-jump-input:focus { border-color: var(--primary); }
+    .ppt-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 56px; display: block; }
+    .ppt-slide-card {
+      display: block;
+      width: 100%;
+      margin-bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 12px;
+    }
+    .ppt-slide-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-radius: 10px 10px 0 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .ppt-slide-num { color: var(--primary); font-weight: 800; }
+    .ppt-slide-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #ffffff;
+      border-radius: 0 0 10px 10px;
+      box-shadow: none;
+    }
+
+    /* Split-Screen & Desktop Collapsible Sidebar States */
+    [data-sb="hidden"] .shell { grid-template-columns: 0px minmax(0, 1fr) 235px; }
+    [data-sb="hidden"] .sidebar { width: 0; padding: 0; border-right: none; overflow: hidden; }
+    [data-ppt="open"] .subtoc { display: none !important; }
+    [data-ppt="open"] .shell { grid-template-columns: 225px minmax(320px, 1fr) 6px var(--ppt-w, 46vw); }
+    [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 0px minmax(320px, 1fr) 6px var(--ppt-w, 49vw); }
+    [data-ppt="open"] .ppt-resizer { display: block; }
+    [data-ppt="open"] .ppt-pane { display: flex; }
+    [data-ppt="open"] .main { max-width: none; padding: 20px 22px 64px; }
+    [data-ppt="open"] .chapter-sec { padding: 22px 24px 26px; }
+
+    /* Responsive */
+    #sidebar-toggle { display: inline-block; }
+    @media (max-width: 1220px) {
+      .shell { grid-template-columns: 260px minmax(0, 1fr); }
+      [data-sb="hidden"] .shell { grid-template-columns: 0px minmax(0, 1fr); }
+      .subtoc { display: none; }
+      [data-ppt="open"] .shell { grid-template-columns: 215px minmax(280px, 1fr) 6px var(--ppt-w, 46vw); }
+      [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 0px minmax(280px, 1fr) 6px var(--ppt-w, 49vw); }
+    }
+    @media (max-width: 860px) {
+      .brand-sub { display: none; }
+      .search-box { width: 150px; }
+      .shell, [data-ppt="open"] .shell, [data-sb="hidden"] .shell, [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 58px;
+        width: 285px;
+        z-index: 80;
+        transform: translateX(-100%);
+        transition: transform .2s;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, .2);
+      }
+      .sidebar.open { transform: translateX(0); width: 285px; padding: 14px 10px 28px; border-right: 1px solid var(--border); }
+      .ppt-resizer { display: none !important; }
+      [data-ppt="open"] .ppt-pane {
+        position: fixed;
+        right: 0;
+        top: 58px;
+        width: 92vw;
+        z-index: 95;
+        box-shadow: -8px 0 32px rgba(0, 0, 0, .3);
+      }
+      .main { padding: 14px 12px 48px; }
+      .chapter-sec { padding: 18px 16px; }
+    }
+
+    /* Print / Export PDF */
+    @media print {
+      .topbar, .sidebar, .subtoc, .chap-pager, .copy-btn, .lightbox, .hl-toolbar, .hl-drawer, .ppt-pane, .ppt-resizer, .chap-ppt-btn { display: none !important; }
+      .hl-mark { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .shell { display: block; }
+      .main { max-width: none; padding: 0; }
+      .chapter-sec { box-shadow: none; border: none; padding: 0; }
+      .doc-figure, .code-wrap, .table-wrap { break-inside: avoid; }
+      details.answer-box > * { display: block !important; }
+    }
+
+  </style>
+</head>
+<body>
+  <!-- ==================== TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="sidebar-toggle" class="tb-btn" onclick="toggleSidebar()">☰ 目录</button>
+      <a class="brand-title" href="index.html">COMP3173 编译原理</a>
+      <span class="brand-sub">Lec10 · 语义分析：语法制导翻译（SDD &amp; AST）</span>
+    </div>
+    <div class="top-actions">
+      <div class="search-box">
+        <span class="search-ico">🔍</span>
+        <input id="global-search" type="search" placeholder="本页搜索 (Ctrl+K)..." autocomplete="off" />
+        <div id="search-results" class="search-dropdown"></div>
+      </div>
+      <button type="button" id="hl-drawer-btn" class="tb-btn" onclick="toggleHlDrawer()" title="查看、跳转或备份本页涂色重点">🖍️ 重点 (<span id="hl-count">0</span>)</button>
+      <button type="button" class="tb-btn" onclick="printPage()" title="打印或另存为 PDF（自动展开答案）">打印/PDF</button>
+      <button type="button" id="theme-btn" class="tb-btn" onclick="toggleTheme()">🌙 深色</button>
+      <button type="button" id="ppt-btn" class="tb-btn tb-btn-ppt" onclick="togglePptPane()" title="在右侧整页展开原版 PPT 对照复习">📊 原版 PPT (28页)</button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN 3-COLUMN SHELL ==================== -->
+  <div class="shell">
+    <!-- LEFT SIDEBAR: Course Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="课程章节导航">
+      <div class="nav-group">
+  <div class="nav-group-title">一、总目录与知识路线</div>
+  <a class="nav-item" href="index.html"><span class="nav-badge nav-badge-summary">总目录</span><span class="nav-text">课程总览与知识依赖图</span></a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">二、分讲精讲讲义（13 讲 · 435 页）</div>
+<a class="nav-item" href="Lec01_Introduction.html"><span class="nav-badge nav-badge-lectures">L01</span><span class="nav-text">编译器概论与工作阶段</span></a>
+  <a class="nav-item" href="Lec02_Regular_Expression.html"><span class="nav-badge nav-badge-lectures">L02</span><span class="nav-text">词法分析：正则表达式与正则定义</span></a>
+  <a class="nav-item" href="Lec03_Finite_Automata.html"><span class="nav-badge nav-badge-lectures">L03</span><span class="nav-text">词法分析：有限自动机与扫描器实现</span></a>
+  <a class="nav-item" href="Lec04_Context_Free_Grammar.html"><span class="nav-badge nav-badge-lectures">L04</span><span class="nav-text">语法分析：上下文无关文法与 PDA</span></a>
+  <a class="nav-item" href="Lec05_Top_Down_Parsing.html"><span class="nav-badge nav-badge-lectures">L05</span><span class="nav-text">自顶向下分析：递归下降、左因子与消左递归</span></a>
+  <a class="nav-item" href="Lec06_Nonrecursive_Predictive_Parser.html"><span class="nav-badge nav-badge-lectures">L06</span><span class="nav-text">非递归预测分析：FIRST、FOLLOW 与 LL(1) 表</span></a>
+  <a class="nav-item" href="Lec07_Bottom_Up_Parsing.html"><span class="nav-badge nav-badge-lectures">L07</span><span class="nav-text">自底向上分析与 LR 分析算法</span></a>
+  <a class="nav-item" href="Lec08_SLR_Parser_Construction.html"><span class="nav-badge nav-badge-lectures">L08</span><span class="nav-text">SLR(1) 分析表构造与项目集 DFA</span></a>
+  <a class="nav-item" href="Lec09_Other_Bottom_Up_Parsing.html"><span class="nav-badge nav-badge-lectures">L09</span><span class="nav-text">其他自底向上分析：LR(0)、LR(1) 与 LALR(1)</span></a>
+  <a class="nav-item active" href="Lec10_Syntax_Directed_Translation.html"><span class="nav-badge nav-badge-lectures">L10</span><span class="nav-text">语义分析：语法制导翻译 (SDT/SDD)</span></a>
+  <a class="nav-item" href="Lec11_Type_System_Part1.html"><span class="nav-badge nav-badge-lectures">L11</span><span class="nav-text">语义分析：类型系统与类型检查 (Part 1)</span></a>
+  <a class="nav-item" href="Lec12_Type_System_Part2.html"><span class="nav-badge nav-badge-lectures">L12</span><span class="nav-text">语义分析：布尔、语句、函数类型检查 (Part 2)</span></a>
+  <a class="nav-item" href="Lec13_Intermediate_Code_Generation.html"><span class="nav-badge nav-badge-lectures">L13</span><span class="nav-text">中间代码生成（三地址码）与代码优化</span></a>
+</div>
+    </aside>
+
+    <!-- CENTER CONTENT: Lecture Review Body -->
+    <main class="main" id="main-content">
+      <article class="chapter-sec" id="sec-lec10">
+        <div class="chap-meta">
+          <div class="chap-meta-left">
+            <span class="chap-badge chap-badge-lectures">Lec10</span>
+            <span class="chap-file">Lec10 Semantic Analysis - Syntax-Directed Translation.pptx（共 28 页）</span>
+          </div>
+          <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec10', 1)">📊 分屏对照原版 PPT（共 28 页）</button>
+        </div>
+        <div class="prose">
+          
+<!-- ==================== MODULE 1: 学习目标 ==================== -->
+<h2 id="lec10-obj">1. 学习目标与本讲路线图 <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec10', 2)">📄 对照原版 PPT 第 2 页</button></h2>
+<ul>
+  <li>区分 <strong>语法制导定义（Syntax-Directed Definition, SDD）</strong> 与 <strong>语法制导翻译方案（Translation Scheme）</strong>，理解属性文法（Attribute Grammar）如何把语义计算挂载到 CFG 产生式上。</li>
+  <li>明确区分 <strong>综合属性（Synthesized Attribute）</strong>、<strong>继承属性（Inherited Attribute）</strong> 与 <strong>固有属性（Intrinsic Attribute）</strong> 的信息流方向与计算依赖。</li>
+  <li>掌握 <strong>S-属性定义（S-attributed Definition）</strong> 与解析同步求值的能力（桌面计算器 + <code>mknode / mkleaf</code> AST 构造）。</li>
+  <li>掌握 <strong>L-属性定义（L-attributed Definition）</strong> 的正式判定条件、单遍 <code>DFS(A)</code> 求值算法，以及严格包含关系 <span class="math-inline" data-tex="S \subseteq L">S \subseteq L</span>。</li>
+</ul>
+<div class="km-flow"><div class="km-card"><div class="km-badge">1</div><div><div class="km-title">1. SDD 与语义规则</div><div class="km-sub">把属性挂载到 CFG 节点上</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">2</div><div><div class="km-title">2. 三类属性划分</div><div class="km-sub">综合(向上) / 继承(向下或横向) / 固有(词法)</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">3</div><div><div class="km-title">3. S-属性实践</div><div class="km-sub">表达式求值 & mknode/mkleaf 造 AST</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">4</div><div><div class="km-title">4. 继承属性实践</div><div class="km-sub">int x,y,z 类型声明注入符号表</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">5</div><div><div class="km-title">5. L-属性与 DFS(A)</div><div class="km-sub">一次深度优先遍历即可求全属性</div></div></div></div>
+
+<!-- ==================== MODULE 2: 前置知识与衔接 ==================== -->
+<h2 id="lec10-prereq">2. 前置知识与课程衔接</h2>
+<ul>
+  <li><strong>上承 <a href="Lec04_Context_Free_Grammar.html">Lec04</a>–<a href="Lec09_Other_Bottom_Up_Parsing.html">Lec09</a></strong>：前端词法与语法分析交给我们一棵具体的语法分析树（Parse Tree）和符号表（Symbol Table）入口；从本讲起，编译器进入 <strong>语义分析（Semantic Analysis）</strong> 阶段。</li>
+  <li><strong>下启 <a href="Lec11_Type_System_Part1.html">Lec11</a>–<a href="Lec13_Intermediate_Code_Generation.html">Lec13</a></strong>：Lec11–12 的所有类型检查规则和 Lec13 的三地址码生成规则，在形式上全部都是 SDD 或 Translation Scheme！</li>
+</ul>
+
+<!-- ==================== MODULE 3: 主体精讲 ==================== -->
+<h2 id="lec10-body">3. 核心原理与属性求值精讲</h2>
+
+<h3 id="lec10-sdd">3.1 语法制导翻译、SDD 与三类属性（Slide 3–9） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec10', 5)">📄 对照原版 PPT 第 5 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 要解决的问题</strong>：语法树只检查了“括号配不配对、符不符合文法规则”；类型检查和中间代码生成则必须给语法树上每个节点附着含义值（例如类型 <code>.type</code>、数值 <code>.val</code>、节点指针 <code>.nptr</code>、三地址代码 <code>.code</code>），称为 <strong>语法制导翻译（Syntax-Directed Translation, SDT）</strong>。</p>
+  <p><strong>2. SDD vs 属性文法（Attribute Grammar）vs 翻译方案（Slide 4–5, 9）</strong>：</p>
+  <ul>
+    <li><strong>SDD（Syntax-Directed Definition）</strong>：给每条 CFG 产生式配一组<strong>语义规则（Semantic Rules）</strong>声明节点属性之间的等式关系，<strong>不硬性规定动作必须在解析树的哪一刻执行</strong>。</li>
+    <li><strong>属性文法（Attribute Grammar, Slide 9）</strong>：如果一条 SDD 的全部语义规则都是<strong>无副作用的纯函数（pure functions）</strong>（不修改全局变量或打印输出），就叫属性文法；像 <code>print(E.val)</code>、<code>addtype(...)</code> 有副作用时，可通过引入“虚拟属性（dummy attribute）”形式上归入 SDD，或改写为 <strong>Translation Scheme</strong>（在产生式右部直接用花括号嵌入执行顺序的动作代码，见 Lec13 Slide 28）。</li>
+  </ul>
+  <p><strong>3. 三类属性按“信息从哪来”严格区分（Slide 6–8）</strong>：</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>属性类别</th><th>信息流来源</th><th>常见实例</th><th>对应求值方向</th></tr></thead>
+    <tbody>
+      <tr><td><strong>综合属性（Synthesized）</strong></td><td>仅由<strong>该节点自身的子节点（或自身其他属性）</strong>计算得出</td><td><code>E.val</code>, <code>T.syntype</code>, <code>E.nptr</code>, <code>E.code</code></td><td><strong>自底向上（Bottom-Up）</strong></td></tr>
+      <tr><td><strong>继承属性（Inherited）</strong></td><td>由<strong>该节点的父节点和（或）兄弟节点</strong>计算并向下/横向传入</td><td><code>L.intype</code>（从左兄弟 <code>T</code> 来、再沿 <code>L</code> 向下传）</td><td><strong>自顶向下 / 左向横向</strong></td></tr>
+      <tr><td><strong>固有属性（Intrinsic）</strong></td><td><strong>词法分析器在叶子节点直接自带</strong>，在分析树里无语义规则定义</td><td><code>id.val</code>, <code>id.entry</code>, <code>num.val</code></td><td>在叶子处直接给出</td></tr>
+    </tbody>
+  </table></div>
+</div>
+
+<h3 id="lec10-sattr">3.2 S-属性定义实战：桌面计算器（Slide 10–13） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec10', 11)">📄 对照原版 PPT 第 11 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 定义（Slide 10）</strong>：如果一个 SDD 中<strong>所有非叶节点的属性都是综合属性</strong>（只有叶子有固有属性，没有任何继承属性），就叫 <strong>S-属性定义（S-Attributed Definition）</strong>。</p>
+  <p><strong>2. 重大工程优势（Slide 10 &amp; 23）</strong>：因为全部信息都<strong>纯粹自底向上流动</strong>，所以完全不需要真的把整棵 Parse Tree 建在内存里再遍历！在使用 <strong>LR 自底向上分析器（如 Lec07–08）</strong> 时，只需在符号栈上为每个符号多存一格属性字段：<strong>每当发生 <code>Shift</code> 读入叶子，放入固有属性；每当发生 <code>Reduce A → β</code>，栈顶正好躺着 <span class="math-inline" data-tex="\beta">\beta</span> 全部子节点的属性，立即算出 <span class="math-inline" data-tex="A">A</span> 的综合属性并随归约压栈！</strong></p>
+</div>
+<figure class="doc-figure"><div class="svg-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 316" class="inline-svg" role="img" aria-label="图 10-1：S-属性定义在 x + y * z newline（x=3,y=4,z=5）上的带注释语法树与自底向上求值流（Slide 13）">
+<defs>
+  <marker id="arr10" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+    <path d="M0,0 L7,2.5 L0,5 z" fill="#16a34a"/>
+  </marker>
+</defs>
+<!-- Root L -->
+<rect x="265" y="12" width="120" height="28" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="325" y="30" text-anchor="middle" font-size="12" font-weight="700">L (print 23)</text>
+<!-- L children: E(23) and newline -->
+<line x1="305" y1="40" x2="225" y2="72" stroke="#64748b" stroke-width="1.5"/>
+<line x1="345" y1="40" x2="455" y2="72" stroke="#64748b" stroke-width="1.5"/>
+<rect x="165" y="72" width="120" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="225" y="90" text-anchor="middle" font-size="12" font-weight="700">E₁ [val = 23]</text>
+<rect x="420" y="72" width="76" height="26" rx="5" fill="#f1f5f9" stroke="#64748b"/>
+<text x="458" y="89" text-anchor="middle" font-size="11.5">newline</text>
+
+<!-- E1 -> E2 + T -->
+<line x1="195" y1="100" x2="115" y2="136" stroke="#64748b" stroke-width="1.5"/>
+<line x1="225" y1="100" x2="225" y2="136" stroke="#64748b" stroke-width="1.5"/>
+<line x1="255" y1="100" x2="355" y2="136" stroke="#64748b" stroke-width="1.5"/>
+<rect x="65" y="136" width="100" height="26" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+<text x="115" y="153" text-anchor="middle" font-size="12" font-weight="700">E₂ [val = 3]</text>
+<text x="225" y="154" text-anchor="middle" font-size="15" font-weight="700" fill="#0f766e">+</text>
+<rect x="305" y="136" width="105" height="26" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+<text x="357" y="153" text-anchor="middle" font-size="12" font-weight="700">T₁ [val = 20]</text>
+
+<!-- Left branch E2 -> T -> F -> id(3) -->
+<line x1="115" y1="162" x2="115" y2="188" stroke="#64748b" stroke-width="1.4"/>
+<rect x="72" y="188" width="86" height="24" rx="5" fill="#eff6ff" stroke="#2563eb"/>
+<text x="115" y="204" text-anchor="middle" font-size="11.5">T [val = 3]</text>
+<line x1="115" y1="212" x2="115" y2="234" stroke="#64748b" stroke-width="1.4"/>
+<rect x="72" y="234" width="86" height="24" rx="5" fill="#eff6ff" stroke="#2563eb"/>
+<text x="115" y="250" text-anchor="middle" font-size="11.5">F [val = 3]</text>
+<line x1="115" y1="258" x2="115" y2="278" stroke="#64748b" stroke-width="1.4"/>
+<rect x="55" y="278" width="120" height="24" rx="5" fill="#fef3c7" stroke="#d97706"/>
+<text x="115" y="294" text-anchor="middle" font-size="11.5" font-weight="700">id (x=3)</text>
+
+<!-- Right branch T1 -> T2 * F -->
+<line x1="330" y1="162" x2="270" y2="188" stroke="#64748b" stroke-width="1.4"/>
+<line x1="357" y1="162" x2="357" y2="188" stroke="#64748b" stroke-width="1.4"/>
+<line x1="384" y1="162" x2="455" y2="188" stroke="#64748b" stroke-width="1.4"/>
+<rect x="222" y="188" width="94" height="24" rx="5" fill="#eff6ff" stroke="#2563eb"/>
+<text x="269" y="204" text-anchor="middle" font-size="11.5">T₂ [val = 4]</text>
+<text x="357" y="205" text-anchor="middle" font-size="15" font-weight="700" fill="#0f766e">*</text>
+<rect x="412" y="188" width="90" height="24" rx="5" fill="#eff6ff" stroke="#2563eb"/>
+<text x="457" y="204" text-anchor="middle" font-size="11.5">F [val = 5]</text>
+
+<line x1="269" y1="212" x2="269" y2="234" stroke="#64748b" stroke-width="1.4"/>
+<rect x="225" y="234" width="88" height="24" rx="5" fill="#eff6ff" stroke="#2563eb"/>
+<text x="269" y="250" text-anchor="middle" font-size="11.5">F [val = 4]</text>
+<line x1="269" y1="258" x2="269" y2="278" stroke="#64748b" stroke-width="1.4"/>
+<rect x="215" y="278" width="108" height="24" rx="5" fill="#fef3c7" stroke="#d97706"/>
+<text x="269" y="294" text-anchor="middle" font-size="11.5" font-weight="700">id (y=4)</text>
+
+<line x1="457" y1="212" x2="457" y2="234" stroke="#64748b" stroke-width="1.4"/>
+<rect x="405" y="234" width="104" height="24" rx="5" fill="#fef3c7" stroke="#d97706"/>
+<text x="457" y="250" text-anchor="middle" font-size="11.5" font-weight="700">id (z=5)</text>
+
+<!-- Bottom-up evaluation arrow -->
+<line x1="560" y1="285" x2="560" y2="45" stroke="#16a34a" stroke-width="2.4" marker-end="url(#arr10)"/>
+<text x="572" y="150" font-size="12" font-weight="700" fill="#15803d">纯自底向上</text>
+<text x="572" y="168" font-size="11.5" fill="#15803d">综合属性求值</text>
+<text x="572" y="186" font-size="11" fill="#475569">（可随 LR 归约同步完成）</text>
+</svg></div><figcaption>图 10-1：S-属性定义在 x + y * z newline（x=3,y=4,z=5）上的带注释语法树与自底向上求值流（Slide 13）</figcaption></figure>
+<p><strong>3. Slide 11–12 细节点明</strong>：在规则 <code>E₁ → E₂ + T</code> / <code>E₁.val := E₂.val + T.val</code> 中，下标 <code>1, 2</code> 只用于区分左部和右部的同一个非终结符；左侧 <code>+</code> 是词法终结符 token，右侧 <code>+</code> 则是编译器内部执行的真实整数加法！</p>
+
+<h3 id="lec10-inh">3.3 继承属性实战：变量声明 int x, y, z（Slide 14–17） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec10', 15)">📄 对照原版 PPT 第 15 页</button></h3>
+<p><strong>要解决的拓扑冲突</strong>：在声明语句 <code>int x, y, z</code> 中，语法结构是 <code>D → T L</code>（<code>T → int | float</code>），而 <code>L → L, id | id</code> 生成了由下往上的 <code>x, y, z</code>。决定类型的节点 <code>T</code> 却孤零零地挂在左侧作为 <code>L</code> 的兄弟！要让最底层的叶子 <code>id</code> 知道自己是什么类型，只能让类型信息<strong>先从 <code>T</code> 横向传给 <code>L₁</code>（继承属性 <code>L.intype := T.syntype</code>），再沿着 <code>L₁ → L₂, id</code> 逐级向下传递（<code>L₂.intype := L₁.intype</code>），最后通过 <code>addtype(id.entry, L.intype)</code> 填入符号表</strong>。</p>
+<figure class="doc-figure"><div class="svg-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 305" class="inline-svg" role="img" aria-label="图 10-2：继承属性 intype 从左兄弟 T 横向传给 L₁、再自顶向下逐级写入 x, y, z 符号表（Slide 17）">
+<defs>
+  <marker id="arr10b" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+    <path d="M0,0 L7,2.5 L0,5 z" fill="#7c3aed"/>
+  </marker>
+  <marker id="arr10g" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+    <path d="M0,0 L7,2.5 L0,5 z" fill="#16a34a"/>
+  </marker>
+</defs>
+<rect x="245" y="15" width="70" height="26" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="280" y="32" text-anchor="middle" font-size="13" font-weight="700">D</text>
+
+<line x1="260" y1="41" x2="120" y2="85" stroke="#64748b" stroke-width="1.5"/>
+<line x1="300" y1="41" x2="365" y2="85" stroke="#64748b" stroke-width="1.5"/>
+
+<rect x="45" y="85" width="150" height="28" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+<text x="120" y="103" text-anchor="middle" font-size="11.5" font-weight="700">T [syntype = integer]</text>
+<line x1="120" y1="113" x2="120" y2="155" stroke="#64748b" stroke-width="1.4"/>
+<rect x="85" y="155" width="70" height="24" rx="5" fill="#fef3c7" stroke="#d97706"/>
+<text x="120" y="171" text-anchor="middle" font-size="12" font-weight="700">int</text>
+<line x1="95" y1="153" x2="95" y2="117" stroke="#16a34a" stroke-width="1.6" marker-end="url(#arr10g)"/>
+
+<!-- Horizontal flow T.syntype -> L1.intype -->
+<line x1="198" y1="99" x2="282" y2="99" stroke="#7c3aed" stroke-width="2" marker-end="url(#arr10b)"/>
+<text x="240" y="92" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">继承传递</text>
+
+<rect x="286" y="85" width="160" height="28" rx="6" fill="#f3e8ff" stroke="#7c3aed" stroke-width="2"/>
+<text x="366" y="103" text-anchor="middle" font-size="11.5" font-weight="700">L₁ [intype = integer]</text>
+
+<!-- L1 -> L2 , id(z) -->
+<line x1="335" y1="113" x2="255" y2="155" stroke="#64748b" stroke-width="1.5"/>
+<line x1="366" y1="113" x2="366" y2="155" stroke="#64748b" stroke-width="1.5"/>
+<line x1="398" y1="113" x2="465" y2="155" stroke="#64748b" stroke-width="1.5"/>
+<rect x="180" y="155" width="150" height="26" rx="5" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="255" y="172" text-anchor="middle" font-size="11" font-weight="700">L₂ [intype = integer]</text>
+<text x="366" y="172" text-anchor="middle" font-size="14" font-weight="700">,</text>
+<rect x="430" y="155" width="70" height="24" rx="5" fill="#fef3c7" stroke="#d97706"/>
+<text x="465" y="171" text-anchor="middle" font-size="11.5" font-weight="700">id (z)</text>
+
+<!-- L2 -> L3 , id(y) -->
+<line x1="230" y1="181" x2="175" y2="218" stroke="#64748b" stroke-width="1.4"/>
+<line x1="255" y1="181" x2="255" y2="218" stroke="#64748b" stroke-width="1.4"/>
+<line x1="280" y1="181" x2="340" y2="218" stroke="#64748b" stroke-width="1.4"/>
+<rect x="102" y="218" width="144" height="26" rx="5" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="174" y="235" text-anchor="middle" font-size="11" font-weight="700">L₃ [intype = integer]</text>
+<text x="255" y="235" text-anchor="middle" font-size="14" font-weight="700">,</text>
+<rect x="305" y="218" width="70" height="24" rx="5" fill="#fef3c7" stroke="#d97706"/>
+<text x="340" y="234" text-anchor="middle" font-size="11.5" font-weight="700">id (y)</text>
+
+<!-- L3 -> id(x) -->
+<line x1="174" y1="244" x2="174" y2="270" stroke="#64748b" stroke-width="1.4"/>
+<rect x="139" y="270" width="70" height="24" rx="5" fill="#fef3c7" stroke="#d97706"/>
+<text x="174" y="286" text-anchor="middle" font-size="11.5" font-weight="700">id (x)</text>
+
+<!-- Symbol table box on right -->
+<rect x="530" y="65" width="210" height="150" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>
+<text x="635" y="88" text-anchor="middle" font-size="12" font-weight="700">Symbol Table（符号表）</text>
+<line x1="530" y1="98" x2="740" y2="98" stroke="#cbd5e1"/>
+<text x="580" y="118" text-anchor="middle" font-size="11.5" font-weight="700">Name</text>
+<text x="680" y="118" text-anchor="middle" font-size="11.5" font-weight="700">Type</text>
+<text x="580" y="142" text-anchor="middle" font-size="12">x</text>
+<text x="680" y="142" text-anchor="middle" font-size="12" fill="#15803d">integer</text>
+<text x="580" y="168" text-anchor="middle" font-size="12">y</text>
+<text x="680" y="168" text-anchor="middle" font-size="12" fill="#15803d">integer</text>
+<text x="580" y="194" text-anchor="middle" font-size="12">z</text>
+<text x="680" y="194" text-anchor="middle" font-size="12" fill="#15803d">integer</text>
+<text x="635" y="242" text-anchor="middle" font-size="11" fill="#7c3aed">addtype(id.entry, L.intype)</text>
+<text x="635" y="259" text-anchor="middle" font-size="11" fill="#475569">按顺序写入每个 id 的类型</text>
+</svg></div><figcaption>图 10-2：继承属性 intype 从左兄弟 T 横向传给 L₁、再自顶向下逐级写入 x, y, z 符号表（Slide 17）</figcaption></figure>
+
+<h3 id="lec10-ast">3.4 构造紧凑抽象语法树（AST）与原片勘误（Slide 18–22） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec10', 19)">📄 对照原版 PPT 第 19 页</button></h3>
+<ul>
+  <li><strong>为什么要用 AST 替代 Parse Tree（Slide 18）</strong>：Parse Tree 含有大量用于消除二义性的中间层级（如 <code>E → T → F</code>）和括号终结符，体积臃肿且强绑定特定文法；AST 直接把运算符作为内部节点、把操作数作为叶子，不依赖文法改写，体积小得多！</li>
+  <li><strong>两大构造函数（Slide 20）</strong>：
+    <ul>
+      <li><code>mkleaf(id, id.entry)</code> / <code>mkleaf(num, num.val)</code>：分配叶子节点存放词法固有值或符号表指针；</li>
+      <li><code>mknode(op, left, right)</code>：分配运算符内部节点，把左右子树指针 <span class="math-inline" data-tex="\text{.nptr}">\text{.nptr}</span>（Node PoinTeR）连过去。</li>
+    </ul>
+  </li>
+</ul>
+<figure class="doc-figure"><div class="svg-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 225" class="inline-svg" role="img" aria-label="图 10-3：S-属性规则 mknode / mkleaf 为 a - 4 + c 构造出的紧凑抽象语法树（AST，Slide 21–22）">
+<rect x="335" y="18" width="90" height="32" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="380" y="39" text-anchor="middle" font-size="14" font-weight="700">+</text>
+<text x="475" y="38" font-size="11" fill="#15803d">← E₁.nptr = mknode(+, E₂.nptr, T.nptr)</text>
+
+<line x1="360" y1="50" x2="230" y2="95" stroke="#475569" stroke-width="1.8"/>
+<line x1="400" y1="50" x2="500" y2="95" stroke="#475569" stroke-width="1.8"/>
+
+<rect x="185" y="95" width="90" height="32" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="230" y="116" text-anchor="middle" font-size="14" font-weight="700">−</text>
+<text x="85" y="115" font-size="11" fill="#1d4ed8">mknode(−, ...)</text>
+
+<rect x="455" y="95" width="95" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+<text x="502" y="116" text-anchor="middle" font-size="12" font-weight="700">id → [c]</text>
+
+<line x1="210" y1="127" x2="140" y2="175" stroke="#475569" stroke-width="1.8"/>
+<line x1="250" y1="127" x2="320" y2="175" stroke="#475569" stroke-width="1.8"/>
+
+<rect x="92" y="175" width="95" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+<text x="140" y="196" text-anchor="middle" font-size="12" font-weight="700">id → [a]</text>
+
+<rect x="275" y="175" width="95" height="32" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+<text x="322" y="196" text-anchor="middle" font-size="12" font-weight="700">num [4]</text>
+</svg></div><figcaption>图 10-3：S-属性规则 mknode / mkleaf 为 a - 4 + c 构造出的紧凑抽象语法树（AST，Slide 21–22）</figcaption></figure><blockquote class="gh-alert-warning"><div class="gh-alert-title">原课件两处明显笔误核对（Lec10 Slide 21 &amp; Slide 28）</div>
+<ul>
+  <li><strong>Slide 21</strong>：在 <code>a - 4 + c</code> 的动作列表里，第 3 行把 <code>T.nptr := mkleaf(num, num.val)</code> 错写成了上一节的 <code>T.intype</code>；第 4 和第 6 行把 <code>E₁.nptr</code> 拼写成了 <code>E₁.nprt</code>。</li>
+  <li><strong>Slide 28</strong>：结束页幻灯片文字误写为 <code>End of lecture 9</code>（实际本讲为 Lecture 10）。</li>
+</ul>
+</blockquote>
+
+<h3 id="lec10-lattr">3.5 属性求值次序、DFS(A) 与 L-属性定义（Slide 23–27） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec10', 25)">📄 对照原版 PPT 第 25 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 一般继承属性的困境（Slide 24）</strong>：当既有自顶向下、又有从右向左依赖时，很难一边做 LR 语法分析一边求值，若依赖关系成环甚至无解。</p>
+  <p><strong>2. L-属性定义（L-Attributed Definition）的正式条件（Slide 25–26）【补充形式化判定】</strong>：<br/>
+  对任意产生式 <span class="math-inline" data-tex="A \to X_1 X_2 \dots X_n">A \to X_1 X_2 \dots X_n</span>，其中某右部符号 <span class="math-inline" data-tex="X_j">X_j</span> 的<strong>每个继承属性</strong>只允许依赖于：<br/>
+  (a) 父节点 <span class="math-inline" data-tex="A">A</span> 的继承属性；或<br/>
+  (b) 严格站在 <span class="math-inline" data-tex="X_j">X_j</span> <strong>左边</strong>的兄弟节点 <span class="math-inline" data-tex="X_1, X_2, \dots, X_{j-1}">X_1, X_2, \dots, X_{j-1}</span> 的任意属性（综合或继承）！<br/>
+  <em>直觉等价条件（Slide 26）</em>：如果全部属性都能够在对 Parse Tree 做<strong>“从左到右的单遍深度优先遍历（<code>DFS(A)</code>）”</strong>时一次性算完，它就是 L-属性的（<code>L</code> 即 Left-to-right）！</p>
+</div>
+<div class="code-wrap"><div class="code-head"><span>Pseudocode (Slide 25)</span><button type="button" class="copy-btn" onclick="copyCode(this)">复制代码</button></div><pre class="code-pre"><code>procedure DFS(Node A):
+    Evaluate inherited attributes of A   // 刚进入节点 A（自顶向下阶段）：计算它的继承属性
+    for each child X_i of A from LEFT to RIGHT:
+        // 由于只能依赖 A 的继承属性和更左兄弟 X_1..X_{i-1}，此时都已算完！
+        DFS(X_i)
+    Evaluate synthesized attributes of A // 全部子树返回后（自底向上阶段）：计算综合属性</code></pre></div>
+<p><strong>3. 重要包含结论（Slide 27）</strong>：<strong>所有 S-属性定义都是 L-属性定义（<span class="math-inline" data-tex="S \subseteq L">S \subseteq L</span>）</strong>——因为 S-属性根本没有任何继承属性，只要在上面 <code>DFS(A)</code> 中跳过第 1 行的顶向下求值步骤，单遍后序返回时就全算完了！</p>
+
+<!-- ==================== MODULE 4: 易错点与诊断 ==================== -->
+<h2 id="lec10-pitfalls">4. 易错点与错误诊断</h2>
+<ol>
+  <li><strong>把 <code>E₁ → E₂ + T</code> 里的下标当成不同语法符号</strong>：非终结符仍是同一个 <code>E</code>，下标仅仅是为了避免“自己等于自己”的命名歧义。</li>
+  <li><strong>误以为 L-属性要求综合属性也只能依赖左边</strong>：限制仅仅针对<strong>继承属性</strong>不能看右边！父节点 <code>A</code> 的<strong>综合属性</strong>完全可以依赖右部所有子节点 <code>X₁..Xₙ</code>（包括最右边的儿子），因为它是等所有孩子都 <code>DFS</code> 返回后才算的。</li>
+  <li><strong>混淆 S-属性与 L-属性的包含方向</strong>：任何 S-属性天然是 L-属性（<span class="math-inline" data-tex="S \subseteq L">S \subseteq L</span>），反之不成立（如 <code>int x,y,z</code> 使用了 <code>L.intype</code>，是 L-属性但不是 S-属性）。</li>
+</ol>
+
+<!-- ==================== MODULE 5: 解题方法与标准作答步骤 ==================== -->
+<h2 id="lec10-method">5. 解题方法与标准作答步骤</h2>
+<ol>
+  <li><strong>判定属性类型</strong>：检查赋值箭头左边属于产生式左部 <code>A</code>（综合属性），还是属于产生式右部某个子节点 <code>Xᵢ</code>（继承属性）。</li>
+  <li><strong>判定是否 S-属性 / L-属性</strong>：全为综合（含固有/副作用过程）⇒ 是 S-属性（也是 L-属性）；存在继承属性时，逐条检查继承属性右端有没有引用“更靠右兄弟 <code>X_k (k &gt; j)</code>”或“父节点自身的综合属性”，没有即属于 L-属性！</li>
+  <li><strong>画 Annotated Parse Tree</strong>：先画出完整 Parse Tree，把已知叶子固有值标出来，随后用不同颜色箭头按依赖顺序写出每个节点旁的 <code>[attr = val]</code> 直到根部。</li>
+</ol>
+
+<!-- ==================== MODULE 6: 自测与练习 ==================== -->
+<h2 id="lec10-quiz">6. 自测与练习（题答分离）</h2>
+
+<p><strong>练习 1（S/L 属性判定）</strong>：设有产生式 <code>A → B C</code> 配备规则 <code>B.i := C.s</code> 与 <code>A.s := B.s + C.s</code>。请问它是不是 S-属性定义？是不是 L-属性定义？为什么？</p>
+<details class="answer-box"><summary>点击展开完整答案、逐步推导与检查点</summary><div class="answer-body">
+<ul>
+  <li><strong>不是 S-属性</strong>：因为出现继承属性 <code>B.i</code>（给右部子节点赋值）。</li>
+  <li><strong>也不是 L-属性</strong>：因为排在左边的子节点 <code>B</code> 的继承属性 <code>B.i</code> 竟然依赖排在它<strong>右边</strong>的兄弟 <code>C</code> 的综合属性 <code>C.s</code>！单遍从左到右 <code>DFS(A)</code> 进入 <code>B</code> 时 <code>C</code> 尚未访问，无法得出 <code>C.s</code>（违反从左到右规则）。</li>
+</ul>
+</div></details>
+
+<p><strong>练习 2（AST 构造追踪）</strong>：利用 Slide 19 的 <code>mknode / mkleaf</code> 规则，列出输入 <code>(5 + 2) * 3</code>（对应表达式文法 <code>E→E+T|T</code>, <code>T→T*F|F</code>, <code>F→(E)|id|num</code>，假设 <code>T→(E)</code> 改为 <code>F→(E)</code>）或按 Slide 19 <code>T→(E)</code> 构造 <code>(a + 4) - c</code> 的动作序列。</p>
+<details class="answer-box"><summary>点击展开完整答案、逐步推导与检查点</summary><div class="answer-body">
+<ol>
+  <li><code>id(a)</code> → <code>p₁ = mkleaf(id, entry(a))</code>，<code>E.nptr = p₁</code>；</li>
+  <li><code>num(4)</code> → <code>p₂ = mkleaf(num, 4)</code>，<code>T.nptr = p₂</code>；</li>
+  <li>归约 <code>E → E + T</code> → <code>p₃ = mknode(+, p₁, p₂)</code>；</li>
+  <li>归约 <code>T → ( E )</code> → 直接传递指针 <code>T.nptr := p₃</code>（括号本身不进 AST！）；<code>E→T</code> 传递 <code>E.nptr := p₃</code>；</li>
+  <li><code>id(c)</code> → <code>p₄ = mkleaf(id, entry(c))</code>；</li>
+  <li>归约 <code>E → E - T</code> → <strong><code>p₅ = mknode(-, p₃, p₄)</code></strong>，最终 AST 根节点为 <code>-</code>（左子树为 <code>a+4</code>，右叶子为 <code>c</code>）。</li>
+</ol>
+</div></details>
+
+<!-- ==================== MODULE 7: 快速复习 ==================== -->
+<h2 id="lec10-quick">7. 快速复习速查表</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>概念</th><th>核心要点</th></tr></thead>
+  <tbody>
+    <tr><td>综合属性 (Synthesized)</td><td>从孩子算给父亲（自底向上），LR 栈归约时即可同步完成。</td></tr>
+    <tr><td>继承属性 (Inherited)</td><td>从父亲或左兄弟传入（自顶向下/横向），如 <code>L.intype</code>。</td></tr>
+    <tr><td>S-属性定义</td><td>全为综合属性，最简单（如计算器 <code>.val</code> 与 AST <code>.nptr</code>）。</td></tr>
+    <tr><td>L-属性定义</td><td>继承属性只依赖父继承或严格左兄弟属性；一次 <code>DFS(A)</code> 即可求完；<span class="math-inline" data-tex="S \subseteq L">S \subseteq L</span>。</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ==================== MODULE 8: 跨讲联系与全页覆盖核对 ==================== -->
+<h2 id="lec10-links">8. 与其他 Lecture 的联系及全页覆盖核对</h2>
+<ul>
+  <li><strong>上承 <a href="Lec07_Bottom_Up_Parsing.html">Lec07</a>–<a href="Lec09_Other_Bottom_Up_Parsing.html">Lec09</a></strong>：利用语法分析产生的树/LR 归约栈执行属性求值。</li>
+  <li><strong>下启 <a href="Lec11_Type_System_Part1.html">Lec11</a>–<a href="Lec13_Intermediate_Code_Generation.html">Lec13</a></strong>：接下来两讲把这里的 <code>addtype / .type</code> 形式化为完整静态类型系统；Lec13 将用 <code>E.code / E.name</code> 生成三地址代码与内存偏移。</li>
+</ul>
+<div class="table-wrap"><table>
+  <thead><tr><th>幻灯片范围</th><th>原片标题</th><th>本讲对应小节与处理说明</th></tr></thead>
+  <tbody>
+    <tr><td>Slide 1–2, 28</td><td>Cover / Outline / End (勘误 Lecture 9)</td><td>目标覆盖 + Slide 28 勘误标注。</td></tr>
+    <tr><td>Slide 3–9</td><td>SDT / Semantic rules / SDD / Attribute grammar</td><td>对应 3.1 节：SDD 与纯函数属性文法区分、三类属性表。</td></tr>
+    <tr><td>Slide 10–13</td><td>S-attributed definitions &amp; Example</td><td>对应 3.2 节：计算器文法、<code>x+y*z</code> 图 10-1 及 LR 栈实现原理。</td></tr>
+    <tr><td>Slide 14–17</td><td>Inherited Attributes Example</td><td>对应 3.3 节：<code>int x,y,z</code> 图 10-2 及 <code>addtype</code> 写入符号表流程。</td></tr>
+    <tr><td>Slide 18–22</td><td>Syntax Trees</td><td>对应 3.4 节：<code>mknode/mkleaf</code>、<code>a-4+c</code> 图 10-3 及 Slide 21 两处勘误。</td></tr>
+    <tr><td>Slide 23–27</td><td>Evaluation of Attributes / DFS / L-attributed</td><td>对应 3.5 节：<code>DFS(A)</code> 伪代码、L-属性左向约束与 <code>S ⊆ L</code>。</td></tr>
+  </tbody>
+</table></div>
+
+        </div>
+        <div class="chap-pager"><a class="pager-btn" href="Lec09_Other_Bottom_Up_Parsing.html">← 上一讲：Lec09 LR(0)、LR(1) 与 LALR(1)</a><div class="pager-spacer"></div><a class="pager-btn pager-next" href="Lec11_Type_System_Part1.html">下一讲：Lec11 类型系统 Part 1 →</a></div>
+      </article>
+    </main>
+
+    <!-- RIGHT MINI-TOC: Current Page Sections -->
+    <aside class="subtoc" id="subtoc" aria-label="本讲小节导航">
+      <div class="subtoc-title">本讲小节导航</div>
+      <div id="subtoc-links"></div>
+    </aside>
+
+    <!-- RESIZER + ORIGINAL PPT SIDE PANE -->
+    <div id="ppt-resizer" class="ppt-resizer" title="左右拖动调节原版 PPT 宽度"></div>
+    <aside id="ppt-pane" class="ppt-pane" aria-label="原版 PPT 整页对照栏">
+      <div class="ppt-head">
+        <select id="ppt-select" class="ppt-select" onchange="selectPptDeck(this.value)" aria-label="选择原版 PPT 讲次">
+          <option value="Lec10">Lec10 · Syntax-Directed Translation（28 页）</option>
+        </select>
+        <div class="ppt-jump-wrap">
+          <span>跳至第</span>
+          <input id="ppt-jump" class="ppt-jump-input" type="number" min="1" value="1" onchange="jumpPptSlide(this.value)" onkeydown="if(event.key==='Enter')jumpPptSlide(this.value)" />
+          <span>/ <span id="ppt-total">0</span> 页</span>
+        </div>
+        <button type="button" class="tb-btn" onclick="closePptPane()" title="关闭右侧原版 PPT">✕ 关闭</button>
+      </div>
+      <div id="ppt-scroll" class="ppt-scroll"></div>
+    </aside>
+  </div>
+
+  <!-- ==================== FLOATING HIGHLIGHT TOOLBAR ==================== -->
+  <div id="hl-toolbar" class="hl-toolbar" onmousedown="event.preventDefault()">
+    <button type="button" class="hl-swatch hl-sw-green" onclick="applyHighlight('green')" title="主推深绿重点 (Alt+1)">深绿重点</button>
+    <button type="button" class="hl-swatch hl-sw-teal" onclick="applyHighlight('teal')" title="深青考点 (Alt+2)">深青</button>
+    <button type="button" class="hl-swatch hl-sw-red" onclick="applyHighlight('red')" title="深红必背 (Alt+3)">深红</button>
+    <button type="button" class="hl-swatch hl-sw-purple" onclick="applyHighlight('purple')" title="深紫公式 (Alt+4)">深紫</button>
+    <button type="button" class="hl-swatch hl-sw-yellow" onclick="applyHighlight('yellow')" title="经典明黄 (Alt+5)">明黄</button>
+    <span class="hl-toolbar-sep"></span>
+    <button type="button" class="hl-swatch hl-sw-erase" onclick="eraseHighlight()" title="清除选中或点击的重点标记">✕ 擦除</button>
+  </div>
+
+  <!-- ==================== HIGHLIGHTS DRAWER ==================== -->
+  <aside id="hl-drawer" class="hl-drawer" aria-label="我的重点列表">
+    <div class="hl-drawer-head">
+      <span>🖍️ 本讲涂色重点（自动保存）</span>
+      <button type="button" class="tb-btn" onclick="toggleHlDrawer()">关闭</button>
+    </div>
+    <div id="hl-drawer-body" class="hl-drawer-body"></div>
+    <div class="hl-drawer-foot">
+      <button type="button" class="tb-btn" onclick="exportHighlights()">导出备份</button>
+      <button type="button" class="tb-btn" onclick="document.getElementById('hl-import-file').click()">导入恢复</button>
+      <input id="hl-import-file" type="file" accept=".json" style="display:none" onchange="importHighlights(event)" />
+      <button type="button" class="tb-btn" style="margin-left:auto;color:#dc2626" onclick="clearAllHighlights()">清空全部</button>
+    </div>
+  </aside>
+
+  <!-- ==================== IMAGE LIGHTBOX ==================== -->
+  <div id="lightbox" class="lightbox" onclick="closeLightbox(event)">
+    <button type="button" class="lightbox-close" onclick="closeLightbox()">关闭 (Esc)</button>
+    <img id="lb-img" src="" alt="" />
+    <div id="lb-cap" class="lightbox-cap"></div>
+  </div>
+
+  <!-- ==================== PAGE SCRIPTS ==================== -->
+  <script>
+    const PAGE_ID = "lec10";
+    const PAGE_SHORT_TITLE = "语义分析：语法制导翻译（SDD & AST）";
+    const SUBTOC_LIST = [{"id": "lec10-obj", "level": 2, "text": "1. 学习目标与本讲路线图 📄 对照原版 PPT 第 2 页"}, {"id": "lec10-prereq", "level": 2, "text": "2. 前置知识与课程衔接"}, {"id": "lec10-body", "level": 2, "text": "3. 核心原理与属性求值精讲"}, {"id": "lec10-sdd", "level": 3, "text": "3.1 语法制导翻译、SDD 与三类属性（Slide 3–9） 📄 对照原版 PPT 第 5 页"}, {"id": "lec10-sattr", "level": 3, "text": "3.2 S-属性定义实战：桌面计算器（Slide 10–13） 📄 对照原版 PPT 第 11 页"}, {"id": "lec10-inh", "level": 3, "text": "3.3 继承属性实战：变量声明 int x, y, z（Slide 14–17） 📄 对照原版 PPT 第 15 页"}, {"id": "lec10-ast", "level": 3, "text": "3.4 构造紧凑抽象语法树（AST）与原片勘误（Slide 18–22） 📄 对照原版 PPT 第 19 页"}, {"id": "lec10-lattr", "level": 3, "text": "3.5 属性求值次序、DFS(A) 与 L-属性定义（Slide 23–27） 📄 对照原版 PPT 第 25 页"}, {"id": "lec10-pitfalls", "level": 2, "text": "4. 易错点与错误诊断"}, {"id": "lec10-method", "level": 2, "text": "5. 解题方法与标准作答步骤"}, {"id": "lec10-quiz", "level": 2, "text": "6. 自测与练习（题答分离）"}, {"id": "lec10-quick", "level": 2, "text": "7. 快速复习速查表"}, {"id": "lec10-links", "level": 2, "text": "8. 与其他 Lecture 的联系及全页覆盖核对"}];
+    const PPT_DECKS = {"Lec10": {"id": "Lec10", "label": "Lec10 · Syntax-Directed Translation", "slides": ["images/Slides/Lec10/slide_01.jpg", "images/Slides/Lec10/slide_02.jpg", "images/Slides/Lec10/slide_03.jpg", "images/Slides/Lec10/slide_04.jpg", "images/Slides/Lec10/slide_05.jpg", "images/Slides/Lec10/slide_06.jpg", "images/Slides/Lec10/slide_07.jpg", "images/Slides/Lec10/slide_08.jpg", "images/Slides/Lec10/slide_09.jpg", "images/Slides/Lec10/slide_10.jpg", "images/Slides/Lec10/slide_11.jpg", "images/Slides/Lec10/slide_12.jpg", "images/Slides/Lec10/slide_13.jpg", "images/Slides/Lec10/slide_14.jpg", "images/Slides/Lec10/slide_15.jpg", "images/Slides/Lec10/slide_16.jpg", "images/Slides/Lec10/slide_17.jpg", "images/Slides/Lec10/slide_18.jpg", "images/Slides/Lec10/slide_19.jpg", "images/Slides/Lec10/slide_20.jpg", "images/Slides/Lec10/slide_21.jpg", "images/Slides/Lec10/slide_22.jpg", "images/Slides/Lec10/slide_23.jpg", "images/Slides/Lec10/slide_24.jpg", "images/Slides/Lec10/slide_25.jpg", "images/Slides/Lec10/slide_26.jpg", "images/Slides/Lec10/slide_27.jpg", "images/Slides/Lec10/slide_28.jpg"]}};
+    const DEFAULT_PPT_DECK = "Lec10";
+
+    let pptOpen = false;
+    let activePptDeck = DEFAULT_PPT_DECK;
+
+    function syncPptButton() {
+      const btn = document.getElementById('ppt-btn');
+      if (!btn) return;
+      const deck = PPT_DECKS[activePptDeck];
+      if (deck && deck.slides) {
+        btn.textContent = pptOpen ? `📊 关闭 PPT (${deck.slides.length}页)` : `📊 原版 PPT (${deck.slides.length}页)`;
+      }
+    }
+
+    function renderPptDeck(deckId, slideNum) {
+      const deck = PPT_DECKS[deckId] || PPT_DECKS[DEFAULT_PPT_DECK];
+      if (!deck) return;
+      activePptDeck = deck.id;
+      const sel = document.getElementById('ppt-select');
+      if (sel) sel.value = deck.id;
+      const total = deck.slides.length;
+      document.getElementById('ppt-total').textContent = String(total);
+      const jumpInput = document.getElementById('ppt-jump');
+      jumpInput.max = String(total);
+      jumpInput.value = String(slideNum || 1);
+
+      const container = document.getElementById('ppt-scroll');
+      container.innerHTML = deck.slides.map((src, i) => {
+        const num = i + 1;
+        const cap = `${deck.label} — 第 ${num} / ${total} 页`;
+        const loadAttr = num <= 8 ? 'loading="eager"' : 'loading="lazy"';
+        return `<div class="ppt-slide-card" id="ppt-slide-${num}">` +
+               `<div class="ppt-slide-bar"><span class="ppt-slide-num">第 ${num} / ${total} 页</span><span>点击图片全屏放大</span></div>` +
+               `<img src="${src}" ${loadAttr} width="1280" height="720" class="zoomable-img ppt-slide-img" alt="${escapeHtml(cap)}" data-caption="${escapeHtml(cap)}" />` +
+               `</div>`;
+      }).join('');
+      if (slideNum && slideNum > 1) {
+        setTimeout(() => jumpPptSlide(slideNum), 60);
+      } else {
+        container.scrollTop = 0;
+      }
+      syncPptButton();
+    }
+
+    function openPptAt(deckId, slideNum) {
+      const targetDeck = (deckId && PPT_DECKS[deckId]) ? deckId : activePptDeck;
+      const needRender = !pptOpen || activePptDeck !== targetDeck || document.getElementById('ppt-scroll').children.length === 0;
+      pptOpen = true;
+      document.documentElement.setAttribute('data-ppt', 'open');
+      const btn = document.getElementById('ppt-btn');
+      if (btn) btn.classList.add('active');
+      if (needRender) {
+        renderPptDeck(targetDeck, slideNum || 1);
+      } else if (slideNum) {
+        jumpPptSlide(slideNum);
+      }
+      syncPptButton();
+    }
+
+    function closePptPane() {
+      pptOpen = false;
+      document.documentElement.setAttribute('data-ppt', 'closed');
+      const btn = document.getElementById('ppt-btn');
+      if (btn) btn.classList.remove('active');
+      syncPptButton();
+    }
+
+    function togglePptPane() {
+      if (pptOpen) closePptPane();
+      else openPptAt(activePptDeck, 1);
+    }
+
+    function selectPptDeck(deckId) {
+      renderPptDeck(deckId, 1);
+    }
+
+    function jumpPptSlide(val) {
+      const deck = PPT_DECKS[activePptDeck];
+      if (!deck) return;
+      const n = Math.max(1, Math.min(deck.slides.length, parseInt(val, 10) || 1));
+      document.getElementById('ppt-jump').value = String(n);
+      const card = document.getElementById(`ppt-slide-${n}`);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function initPptResizer() {
+      const resizer = document.getElementById('ppt-resizer');
+      if (!resizer) return;
+      let dragging = false;
+      resizer.addEventListener('mousedown', (e) => {
+        dragging = true;
+        resizer.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'col-resize';
+        e.preventDefault();
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = Math.max(300, Math.min(window.innerWidth * 0.72, window.innerWidth - e.clientX));
+        document.documentElement.style.setProperty('--ppt-w', `${Math.round(w)}px`);
+      });
+      document.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        resizer.classList.remove('dragging');
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+      });
+    }
+
+    function renderSubToc() {
+      const box = document.getElementById('subtoc-links');
+      if (!box) return;
+      if (!SUBTOC_LIST.length) {
+        box.innerHTML = '<div style="font-size:12px;color:var(--muted)">本页无次级目录</div>';
+        return;
+      }
+      box.innerHTML = SUBTOC_LIST.map(it =>
+        `<a href="#${it.id}" class="lvl-${it.level}">${escapeHtml(it.text)}</a>`
+      ).join('');
+    }
+
+    function printPage() {
+      document.querySelectorAll('details.answer-box').forEach(d => d.setAttribute('open', 'open'));
+      window.print();
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const nxt = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', nxt);
+      document.getElementById('theme-btn').textContent = nxt === 'dark' ? '☀️ 浅色' : '🌙 深色';
+      try { localStorage.setItem('cc_review_theme', nxt); } catch (e) {}
+    }
+
+    function toggleSidebar() {
+      if (window.innerWidth <= 860) {
+        document.getElementById('sidebar').classList.toggle('open');
+      } else {
+        const cur = document.documentElement.getAttribute('data-sb');
+        document.documentElement.setAttribute('data-sb', cur === 'hidden' ? 'open' : 'hidden');
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function copyCode(btn) {
+      const pre = btn.closest('.code-wrap').querySelector('pre');
+      const txt = pre ? pre.innerText : '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          const old = btn.textContent;
+          btn.textContent = '已复制';
+          setTimeout(() => btn.textContent = old, 1400);
+        });
+      }
+    }
+
+    function openLightbox(src, cap) {
+      const lb = document.getElementById('lightbox');
+      document.getElementById('lb-img').src = src;
+      document.getElementById('lb-cap').textContent = cap || '';
+      lb.classList.add('open');
+    }
+    function closeLightbox(ev) {
+      if (!ev || ev.target.id === 'lightbox' || ev.target.id === 'lb-img' || ev.target.classList.contains('lightbox-close')) {
+        document.getElementById('lightbox').classList.remove('open');
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const img = e.target.closest('.zoomable-img');
+      if (img) {
+        openLightbox(img.getAttribute('src'), img.getAttribute('data-caption') || img.getAttribute('alt'));
+        return;
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        hideHlToolbar();
+        document.getElementById('hl-drawer').classList.remove('open');
+        document.getElementById('search-results').classList.remove('open');
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('global-search').focus();
+      }
+      if (e.altKey && document.getElementById('hl-toolbar').classList.contains('open')) {
+        const map = { '1': 'green', '2': 'teal', '3': 'red', '4': 'purple', '5': 'yellow' };
+        if (map[e.key]) {
+          e.preventDefault();
+          applyHighlight(map[e.key]);
+        }
+      }
+    });
+
+    // ==================== Full-Page Instant Search ====================
+    const searchInput = document.getElementById('global-search');
+    const searchBox = document.getElementById('search-results');
+    let searchIndex = null;
+
+    function buildSearchIndex() {
+      if (searchIndex) return searchIndex;
+      searchIndex = [];
+      const sec = document.querySelector('.chapter-sec');
+      if (!sec) return searchIndex;
+      let idx = 0;
+      sec.querySelectorAll('h2, h3, h4, p, li, td, pre').forEach(node => {
+        const txt = node.innerText.replace(/\s+/g, ' ').trim();
+        if (txt.length < 2) return;
+        if (!node.id) node.id = `sr-b${++idx}`;
+        let heading = '本讲正文';
+        const h2 = node.closest('.prose') ? null : null;
+        searchIndex.push({ nodeId: node.id, text: txt, lower: txt.toLowerCase(), tag: node.tagName });
+      });
+      return searchIndex;
+    }
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        searchBox.classList.remove('open');
+        searchBox.innerHTML = '';
+        return;
+      }
+      const idx = buildSearchIndex();
+      const hits = [];
+      for (let i = 0; i < idx.length && hits.length < 30; i++) {
+        const pos = idx[i].lower.indexOf(q);
+        if (pos !== -1) hits.push({ item: idx[i], pos });
+      }
+      if (!hits.length) {
+        searchBox.innerHTML = '<div style="padding:14px;font-size:13px;color:var(--muted);text-align:center">未找到匹配内容</div>';
+        searchBox.classList.add('open');
+        return;
+      }
+      const escRe = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      searchBox.innerHTML = hits.map(h => {
+        const s = h.item.text;
+        const st = Math.max(0, h.pos - 24);
+        const en = Math.min(s.length, h.pos + q.length + 48);
+        const rawSnip = (st > 0 ? '…' : '') + s.slice(st, en) + (en < s.length ? '…' : '');
+        const safeSnip = escapeHtml(rawSnip).replace(escRe, m => `<mark>${m}</mark>`);
+        return `<button type="button" class="search-hit" onclick="jumpHit('${h.item.nodeId}')">` +
+               `<div class="search-hit-sec">${escapeHtml(PAGE_SHORT_TITLE)} · ${escapeHtml(h.item.tag)}</div>` +
+               `<div class="search-hit-snip">${safeSnip}</div></button>`;
+      }).join('');
+      searchBox.classList.add('open');
+    });
+
+    function jumpHit(nodeId) {
+      searchBox.classList.remove('open');
+      const target = document.getElementById(nodeId);
+      if (!target) return;
+      const det = target.closest('details.answer-box');
+      if (det) det.setAttribute('open', 'open');
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('search-flash');
+      setTimeout(() => target.classList.remove('search-flash'), 2200);
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-box')) searchBox.classList.remove('open');
+    });
+
+    // ==================== KaTeX + Compiler Theory Offline Fallback ====================
+    function fallbackTexToHtml(tex) {
+      let s = escapeHtml(tex);
+      const syms = [
+        [/\\varepsilon/g, 'ε'], [/\\epsilon/g, 'ε'], [/\\emptyset/g, '∅'],
+        [/\\times/g, '×'], [/\\cdot/g, '·'], [/\\bullet/g, '•'],
+        [/\\approx/g, '≈'], [/\\pm/g, '±'],
+        [/\\le(?![a-z])/g, '≤'], [/\\ge(?![a-z])/g, '≥'], [/\\neq/g, '≠'],
+        [/\\cup/g, '∪'], [/\\cap/g, '∩'], [/\\setminus/g, '∖'],
+        [/\\subseteq/g, '⊆'], [/\\subset/g, '⊂'], [/\\notin/g, '∉'], [/\\in(?![a-z])/g, '∈'],
+        [/\\forall/g, '∀'], [/\\exists/g, '∃'], [/\\neg/g, '¬'], [/\\land/g, '∧'], [/\\lor/g, '∨'],
+        [/\\vdash/g, '⊢'], [/\\models/g, '⊨'],
+        [/\\implies/g, '⇒'], [/\\Rightarrow/g, '⇒'], [/\\iff/g, '⇔'], [/\\Leftrightarrow/g, '⇔'],
+        [/\\to(?![a-z])/g, '→'], [/\\rightarrow/g, '→'], [/\\leftarrow/g, '←'],
+        [/\\uparrow/g, '↑'], [/\\downarrow/g, '↓'],
+        [/\\Sigma/g, 'Σ'], [/\\Gamma/g, 'Γ'], [/\\Delta/g, 'Δ'], [/\\delta/g, 'δ'],
+        [/\\alpha/g, 'α'], [/\\beta/g, 'β'], [/\\gamma/g, 'γ'], [/\\lambda/g, 'λ'],
+        [/\\mu/g, 'μ'], [/\\Omega/g, 'Ω'], [/\\pi/g, 'π'], [/\\theta/g, 'θ'], [/\\omega/g, 'ω'],
+        [/\\mathcal\{P\}/g, '𝒫'], [/\\mathcal\{L\}/g, 'ℒ'],
+        [/\\ldots/g, '…'], [/\\cdots/g, '⋯'], [/\\dots/g, '…'],
+        [/\\mid/g, '|'], [/\\{/g, '{'], [/\\}/g, '}'],
+        [/\\left/g, ''], [/\\right/g, ''],
+        [/\\,|\\;|\\:|\\!/g, ' '], [/\\ /g, ' '],
+      ];
+      syms.forEach(([re, rep]) => { s = s.replace(re, rep); });
+      s = s.replace(/\\(?:text|mathbf|mathrm|textbf|mathit|operatorname|mathsf)\{([^}]+)\}/g, '$1');
+      s = s.replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>');
+      s = s.replace(/\\sqrt\{([^}]+)\}/g, '√($1)');
+      for (let k = 0; k < 3; k++) {
+        s = s.replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="mfrac"><span class="mnum">$1</span><span class="mden">$2</span></span>');
+      }
+      s = s.replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([0-9a-zA-Z*+′]+)/g, '<sup>$1</sup>');
+      s = s.replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([0-9a-zA-Z′]+)/g, '<sub>$1</sub>');
+      s = s.replace(/\\/g, '');
+      return s;
+    }
+
+    function renderAllMath() {
+      const hasKatex = (typeof window.katex !== 'undefined' && typeof window.katex.render === 'function');
+      document.querySelectorAll('.math-display, .math-inline').forEach(el => {
+        const tex = el.getAttribute('data-tex');
+        if (!tex) return;
+        const isDisplay = el.classList.contains('math-display');
+        if (hasKatex) {
+          try {
+            window.katex.render(tex, el, { displayMode: isDisplay, throwOnError: false });
+            return;
+          } catch (err) {}
+        }
+        el.classList.add('math-fallback');
+        el.innerHTML = fallbackTexToHtml(tex);
+      });
+    }
+
+    // ==================== Word-Style Highlighter Engine ====================
+    const HL_STORAGE_KEY = 'cc_review_hl_' + PAGE_ID;
+    const HL_COLOR_HEX = {
+      green: '#15803d',
+      teal: '#0f766e',
+      red: '#b91c1c',
+      purple: '#6d28d9',
+      yellow: '#eab308'
+    };
+    let savedHighlights = [];
+    let activeRange = null;
+    let activeMarkId = null;
+
+    function initHighlightBlocks() {
+      const sec = document.querySelector('.chapter-sec');
+      if (!sec) return;
+      let idx = 0;
+      sec.querySelectorAll('.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose p, .prose li, .prose td, .prose th, .prose figcaption').forEach(el => {
+        el.setAttribute('data-hl-blk', `${PAGE_ID}-hb${++idx}`);
+      });
+    }
+
+    function getHighlightableTextNodes(blk) {
+      const nodes = [];
+      const walker = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p) return NodeFilter.FILTER_REJECT;
+          if (p.closest('.katex-mathml, .code-head, .copy-btn, button, script, style')) return NodeFilter.FILTER_REJECT;
+          if (p.closest('[data-hl-blk]') !== blk) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let cur;
+      while ((cur = walker.nextNode())) nodes.push(cur);
+      return nodes;
+    }
+
+    function positionHlToolbar(rect) {
+      const tb = document.getElementById('hl-toolbar');
+      tb.classList.add('open');
+      const halfW = Math.max(190, tb.offsetWidth / 2);
+      const cx = Math.min(window.innerWidth - halfW - 10, Math.max(halfW + 10, rect.left + rect.width / 2));
+      let top = rect.top - 10;
+      if (top < 108) {
+        tb.style.transform = 'translate(-50%, 0%)';
+        top = rect.bottom + 10;
+      } else {
+        tb.style.transform = 'translate(-50%, -100%)';
+      }
+      tb.style.left = `${cx}px`;
+      tb.style.top = `${top}px`;
+    }
+
+    function hideHlToolbar() {
+      document.getElementById('hl-toolbar').classList.remove('open');
+      activeRange = null;
+      activeMarkId = null;
+    }
+
+    function unwrapMark(mark) {
+      const parent = mark.parentNode;
+      if (!parent) return;
+      while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+      parent.removeChild(mark);
+      parent.normalize();
+    }
+
+    function wrapTextNodeSlice(textNode, s, e, hlId, color) {
+      if (s < 0) s = 0;
+      if (e > textNode.nodeValue.length) e = textNode.nodeValue.length;
+      if (s >= e) return null;
+      let target = textNode;
+      if (s > 0) {
+        target = target.splitText(s);
+        e -= s;
+      }
+      if (e < target.nodeValue.length) {
+        target.splitText(e);
+      }
+      const p = target.parentNode;
+      if (p && p.classList && p.classList.contains('hl-mark')) {
+        if (target.previousSibling) {
+          const beforeMark = p.cloneNode(false);
+          while (p.firstChild && p.firstChild !== target) beforeMark.appendChild(p.firstChild);
+          p.parentNode.insertBefore(beforeMark, p);
+        }
+        if (target.nextSibling) {
+          const afterMark = p.cloneNode(false);
+          while (target.nextSibling) afterMark.appendChild(target.nextSibling);
+          p.parentNode.insertBefore(afterMark, p.nextSibling);
+        }
+        p.className = `hl-mark hl-${color}`;
+        p.setAttribute('data-color', color);
+        p.setAttribute('data-hl-id', hlId);
+        return p;
+      }
+      const mark = document.createElement('mark');
+      mark.className = `hl-mark hl-${color}`;
+      mark.setAttribute('data-hl-id', hlId);
+      mark.setAttribute('data-color', color);
+      p.insertBefore(mark, target);
+      mark.appendChild(target);
+      return mark;
+    }
+
+    function saveHighlightsToDisk() {
+      try { localStorage.setItem(HL_STORAGE_KEY, JSON.stringify(savedHighlights)); } catch (e) {}
+      renderHlDrawer();
+    }
+
+    function applyHighlight(color) {
+      if (activeMarkId) {
+        document.querySelectorAll(`mark.hl-mark[data-hl-id="${activeMarkId}"]`).forEach(m => {
+          m.className = `hl-mark hl-${color}`;
+          m.setAttribute('data-color', color);
+        });
+        const rec = savedHighlights.find(h => h.id === activeMarkId);
+        if (rec) rec.color = color;
+        saveHighlightsToDisk();
+        hideHlToolbar();
+        return;
+      }
+      if (!activeRange) return;
+      const prose = document.querySelector('.chapter-sec .prose');
+      if (!prose) return;
+      const slices = [];
+      const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest('.katex-mathml, .code-head, .copy-btn, button, script, style')) return NodeFilter.FILTER_REJECT;
+          if (!activeRange.intersectsNode(n)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let n;
+      while ((n = walker.nextNode())) {
+        let s = (n === activeRange.startContainer) ? activeRange.startOffset : 0;
+        let e = (n === activeRange.endContainer) ? activeRange.endOffset : n.nodeValue.length;
+        if (s < e) {
+          const blk = n.parentElement.closest('[data-hl-blk]');
+          slices.push({ node: n, s, e, blk });
+        }
+      }
+      if (!slices.length) { hideHlToolbar(); return; }
+
+      const blkBounds = new Map();
+      slices.forEach(sl => {
+        if (!sl.blk) return;
+        const blkId = sl.blk.getAttribute('data-hl-blk');
+        const allNodes = getHighlightableTextNodes(sl.blk);
+        let acc = 0;
+        for (const tn of allNodes) {
+          if (tn === sl.node) {
+            const absS = acc + sl.s;
+            const absE = acc + sl.e;
+            const prev = blkBounds.get(blkId);
+            if (!prev) blkBounds.set(blkId, { blk: sl.blk, blkId, start: absS, end: absE });
+            else {
+              prev.start = Math.min(prev.start, absS);
+              prev.end = Math.max(prev.end, absE);
+            }
+            break;
+          }
+          acc += tn.nodeValue.length;
+        }
+      });
+
+      const segs = [];
+      blkBounds.forEach(info => {
+        const fullTxt = getHighlightableTextNodes(info.blk).map(t => t.nodeValue).join('');
+        const exact = fullTxt.slice(info.start, info.end);
+        if (exact.trim()) segs.push({ blkId: info.blkId, start: info.start, end: info.end, exact });
+      });
+
+      const hlId = 'hl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const quoteText = slices.map(sl => sl.node.nodeValue.slice(sl.s, sl.e)).join('').replace(/\s+/g, ' ').trim();
+      slices.forEach(sl => wrapTextNodeSlice(sl.node, sl.s, sl.e, hlId, color));
+
+      if (quoteText) {
+        savedHighlights.unshift({ id: hlId, secTitle: PAGE_SHORT_TITLE, color, text: quoteText.slice(0, 160), segs });
+        saveHighlightsToDisk();
+      }
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      hideHlToolbar();
+    }
+
+    function eraseHighlight() {
+      if (activeMarkId) {
+        removeHighlightById(activeMarkId);
+        hideHlToolbar();
+        return;
+      }
+      if (!activeRange) return;
+      const toRemoveIds = new Set();
+      document.querySelectorAll('mark.hl-mark').forEach(m => {
+        try {
+          if (activeRange.intersectsNode(m)) {
+            const id = m.getAttribute('data-hl-id');
+            if (id) toRemoveIds.add(id);
+            unwrapMark(m);
+          }
+        } catch (err) {}
+      });
+      if (toRemoveIds.size) {
+        savedHighlights = savedHighlights.filter(h => !toRemoveIds.has(h.id));
+        saveHighlightsToDisk();
+      }
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      hideHlToolbar();
+    }
+
+    function removeHighlightById(hlId) {
+      document.querySelectorAll(`mark.hl-mark[data-hl-id="${hlId}"]`).forEach(m => unwrapMark(m));
+      savedHighlights = savedHighlights.filter(h => h.id !== hlId);
+      saveHighlightsToDisk();
+    }
+
+    function applySegmentToDom(seg, hlId, color) {
+      const blk = document.querySelector(`[data-hl-blk="${seg.blkId}"]`);
+      if (!blk) return;
+      const nodes = getHighlightableTextNodes(blk);
+      const fullTxt = nodes.map(t => t.nodeValue).join('');
+      let start = seg.start;
+      let end = seg.end;
+      if (seg.exact && fullTxt.slice(start, end) !== seg.exact) {
+        const found = fullTxt.indexOf(seg.exact);
+        if (found === -1) return;
+        start = found;
+        end = found + seg.exact.length;
+      }
+      const targets = [];
+      let acc = 0;
+      for (const tn of nodes) {
+        const len = tn.nodeValue.length;
+        const ns = Math.max(start, acc);
+        const ne = Math.min(end, acc + len);
+        if (ns < ne) targets.push({ node: tn, s: ns - acc, e: ne - acc });
+        acc += len;
+      }
+      targets.forEach(t => wrapTextNodeSlice(t.node, t.s, t.e, hlId, color));
+    }
+
+    function restoreAllHighlights() {
+      try {
+        const raw = localStorage.getItem(HL_STORAGE_KEY);
+        if (!raw) { renderHlDrawer(); return; }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return;
+        savedHighlights = parsed;
+        [...savedHighlights].reverse().forEach(h => {
+          (h.segs || []).forEach(seg => applySegmentToDom(seg, h.id, h.color || 'green'));
+        });
+      } catch (e) {}
+      renderHlDrawer();
+    }
+
+    function renderHlDrawer() {
+      document.getElementById('hl-count').textContent = String(savedHighlights.length);
+      const body = document.getElementById('hl-drawer-body');
+      if (!savedHighlights.length) {
+        body.innerHTML = '<div style="padding:20px 10px;text-align:center;font-size:13px;color:var(--muted);line-height:1.7">本讲还没有标记任何重点。<br/><strong>用法：</strong>在正文中用鼠标框选任意文字，松开后在弹出工具栏点击<strong>「深绿重点」</strong>（或其它颜色）即可涂色并自动保存！</div>';
+        return;
+      }
+      body.innerHTML = savedHighlights.map(h => {
+        const dotCol = HL_COLOR_HEX[h.color] || '#15803d';
+        return `<div class="hl-card" onclick="jumpToHighlight('${h.id}')">` +
+               `<div class="hl-card-top"><span><span class="hl-dot" style="background:${dotCol}"></span>${escapeHtml(h.secTitle || PAGE_SHORT_TITLE)}</span>` +
+               `<button type="button" class="hl-del-btn" title="删除此条标记" onclick="event.stopPropagation();removeHighlightById('${h.id}')">×</button></div>` +
+               `<div class="hl-card-txt">${escapeHtml(h.text)}</div></div>`;
+      }).join('');
+    }
+
+    function toggleHlDrawer() {
+      document.getElementById('hl-drawer').classList.toggle('open');
+    }
+
+    function jumpToHighlight(hlId) {
+      const el = document.querySelector(`mark.hl-mark[data-hl-id="${hlId}"]`);
+      if (el) {
+        const det = el.closest('details.answer-box');
+        if (det) det.setAttribute('open', 'open');
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.outline = '3px solid #f59e0b';
+        setTimeout(() => { el.style.outline = ''; }, 1600);
+      }
+    }
+
+    function exportHighlights() {
+      const blob = new Blob([JSON.stringify(savedHighlights, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CC_${PAGE_ID}_重点标记备份.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function importHighlights(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const arr = JSON.parse(String(reader.result || '[]'));
+          if (!Array.isArray(arr)) return;
+          document.querySelectorAll('mark.hl-mark').forEach(m => unwrapMark(m));
+          savedHighlights = arr;
+          [...savedHighlights].reverse().forEach(h => {
+            (h.segs || []).forEach(seg => applySegmentToDom(seg, h.id, h.color || 'green'));
+          });
+          saveHighlightsToDisk();
+        } catch (err) {
+          alert('导入失败：JSON 文件格式不正确。');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    function clearAllHighlights() {
+      if (!savedHighlights.length) return;
+      if (!confirm(`确定清空本页全部 ${savedHighlights.length} 条重点标记吗？`)) return;
+      document.querySelectorAll('mark.hl-mark').forEach(m => unwrapMark(m));
+      savedHighlights = [];
+      saveHighlightsToDisk();
+    }
+
+    document.addEventListener('mouseup', (e) => {
+      if (e.target.closest('#hl-toolbar') || e.target.closest('#hl-drawer') || e.target.closest('.topbar')) return;
+      setTimeout(() => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const txt = sel.toString().trim();
+          const stEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+          const enEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+          if (txt.length > 0 && stEl && enEl && stEl.closest('.prose') && enEl.closest('.prose')) {
+            activeRange = range.cloneRange();
+            activeMarkId = null;
+            const rect = range.getBoundingClientRect();
+            if (rect.width > 0 || rect.height > 0) {
+              positionHlToolbar(rect);
+              return;
+            }
+          }
+        }
+        const clickedMark = e.target.closest('mark.hl-mark');
+        if (clickedMark) {
+          activeMarkId = clickedMark.getAttribute('data-hl-id');
+          activeRange = null;
+          positionHlToolbar(clickedMark.getBoundingClientRect());
+          return;
+        }
+        hideHlToolbar();
+      }, 15);
+    });
+
+    window.addEventListener('scroll', () => {
+      if (document.getElementById('hl-toolbar').classList.contains('open')) hideHlToolbar();
+    }, { passive: true });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = localStorage.getItem('cc_review_theme');
+        if (saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.getElementById('theme-btn').textContent = '☀️ 浅色';
+        }
+      } catch (e) {}
+      initHighlightBlocks();
+      initPptResizer();
+      renderSubToc();
+      syncPptButton();
+      let tries = 0;
+      const poll = setInterval(() => {
+        tries++;
+        if (typeof window.katex !== 'undefined' || tries >= 12) {
+          clearInterval(poll);
+          renderAllMath();
+          restoreAllHighlights();
+        }
+      }, 100);
+    });
+
+  </script>
+</body>
+</html>

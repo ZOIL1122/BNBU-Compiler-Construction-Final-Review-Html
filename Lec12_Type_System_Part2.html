@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-ppt="closed" data-sb="open">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lecture 12 类型系统 Part 2 &amp; Example 2 全步演练 · COMP3173 编译原理复习</title>
+  <!-- Online KaTeX (auto-falls back cleanly offline via built-in JS formatter) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-fg: #b91c1c;
+      --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+      --radius: 10px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --text-2: #cbd5e1;
+      --muted: #94a3b8;
+      --primary: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, .15);
+      --primary-border: rgba(96, 165, 250, .35);
+      --code-bg: #090d16;
+      --code-fg: #e2e8f0;
+      --inline-code-bg: #1e293b;
+      --inline-code-fg: #fca5a5;
+      --shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      font-size: 15px;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      box-shadow: var(--shadow);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-title {
+      font-weight: 800;
+      font-size: 15.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-title:hover { color: var(--primary); }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .search-box {
+      position: relative;
+      width: 240px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 7px 12px 7px 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color .15s, background .15s;
+    }
+    .search-box input:focus {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+    .search-ico {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 440px;
+      max-width: 92vw;
+      max-height: 440px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, .22);
+      display: none;
+      z-index: 100;
+    }
+    .search-dropdown.open { display: block; }
+    .search-hit {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .search-hit:hover { background: var(--primary-soft); }
+    .search-hit-sec {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 3px;
+    }
+    .search-hit-snip {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+    .search-hit mark {
+      background: #fef08a;
+      color: #713f12;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    .tb-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s;
+    }
+    .tb-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .tb-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    /* Layout Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 285px minmax(0, 1fr) 235px;
+      min-height: calc(100vh - 58px);
+    }
+    .sidebar {
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px 10px 28px;
+    }
+    .nav-group { margin-bottom: 16px; }
+    .nav-group-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 4px 10px 6px;
+      letter-spacing: .02em;
+    }
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      text-align: left;
+      text-decoration: none;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 3px;
+      cursor: pointer;
+      color: var(--text-2);
+      font-size: 12.8px;
+      line-height: 1.38;
+      transition: all .12s;
+    }
+    .nav-item:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .nav-item.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .nav-badge {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin-top: 1px;
+    }
+    .nav-badge-summary { background: #fef3c7; color: #92400e; }
+    .nav-badge-lectures { background: #dbeafe; color: #1e40af; }
+    [data-theme="dark"] .nav-badge-summary { background: rgba(245, 158, 11, .2); color: #fcd34d; }
+    [data-theme="dark"] .nav-badge-lectures { background: rgba(59, 130, 246, .22); color: #93c5fd; }
+
+    /* Right Mini-TOC */
+    .subtoc {
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      overflow-y: auto;
+      padding: 18px 14px 28px;
+      border-left: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .subtoc-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    .subtoc a {
+      display: block;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 12.2px;
+      line-height: 1.45;
+      padding: 4px 6px;
+      border-radius: 6px;
+      margin-bottom: 2px;
+      border-left: 2px solid transparent;
+    }
+    .subtoc a.lvl-3 { padding-left: 16px; font-size: 11.7px; }
+    .subtoc a:hover {
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-left-color: var(--primary);
+    }
+
+    /* Main Content Area */
+    .main {
+      padding: 26px 32px 64px;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      min-width: 0;
+    }
+    .chapter-sec {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 34px 30px;
+      box-shadow: var(--shadow);
+    }
+    .chap-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .chap-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .chap-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .chap-badge-summary { background: #fef3c7; color: #92400e; }
+    .chap-badge-lectures { background: #dbeafe; color: #1e40af; }
+    [data-theme="dark"] .chap-badge-summary { background: rgba(245, 158, 11, .2); color: #fcd34d; }
+    [data-theme="dark"] .chap-badge-lectures { background: rgba(59, 130, 246, .22); color: #93c5fd; }
+    .chap-file { font-size: 12px; color: var(--muted); font-family: Consolas, monospace; }
+
+    /* Prose Typography */
+    .prose h1 {
+      font-size: 24px;
+      line-height: 1.35;
+      margin: 0 0 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--primary-border);
+      color: var(--text);
+    }
+    .prose h2 {
+      font-size: 19px;
+      margin: 30px 0 12px;
+      padding: 7px 12px;
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      scroll-margin-top: 72px;
+    }
+    .prose h3 {
+      font-size: 16.5px;
+      margin: 22px 0 10px;
+      color: var(--primary);
+      scroll-margin-top: 72px;
+    }
+    .prose h4 {
+      font-size: 15px;
+      margin: 18px 0 8px;
+      color: var(--text);
+    }
+    .prose h5 {
+      font-size: 14.2px;
+      margin: 14px 0 6px;
+      color: var(--text-2);
+    }
+    .prose p { margin: 0 0 11px; color: var(--text-2); }
+    .prose ul, .prose ol { margin: 6px 0 12px; padding-left: 24px; color: var(--text-2); }
+    .prose li { margin-bottom: 5px; }
+    .prose strong { color: var(--text); }
+    .prose hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+    .prose code {
+      font-family: "JetBrains Mono", Consolas, "Cascadia Code", monospace;
+      font-size: 0.89em;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-fg);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+    }
+    .prose a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .prose a:hover { text-decoration: underline; }
+
+    /* Step Cards / Concept Layout */
+    .concept-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0 18px;
+      background: var(--surface);
+    }
+    .source-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin: 2px 6px 8px 0;
+    }
+    .supp-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #6d28d9;
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin: 2px 6px 8px 0;
+    }
+    [data-theme="dark"] .supp-tag {
+      color: #c4b5fd;
+      background: rgba(124, 58, 237, .18);
+      border-color: rgba(167, 139, 250, .35);
+    }
+
+    /* Blockquotes & GitHub Alerts */
+    .prose blockquote {
+      margin: 14px 0;
+      padding: 11px 16px;
+      border-left: 4px solid var(--primary);
+      background: var(--surface-2);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-2);
+    }
+    .prose blockquote p:last-child { margin-bottom: 0; }
+    .gh-alert-title { font-weight: 800; font-size: 13.5px; margin-bottom: 6px; }
+    .gh-alert-warning { border-left-color: #d97706 !important; background: #fffbeb !important; }
+    .gh-alert-warning .gh-alert-title { color: #b45309; }
+    .gh-alert-caution { border-left-color: #dc2626 !important; background: #fef2f2 !important; }
+    .gh-alert-caution .gh-alert-title { color: #b91c1c; }
+    .gh-alert-important { border-left-color: #7c3aed !important; background: #f5f3ff !important; }
+    .gh-alert-important .gh-alert-title { color: #6d28d9; }
+    .gh-alert-tip { border-left-color: #16a34a !important; background: #f0fdf4 !important; }
+    .gh-alert-tip .gh-alert-title { color: #15803d; }
+    .gh-alert-note { border-left-color: #2563eb !important; background: #eff6ff !important; }
+    .gh-alert-note .gh-alert-title { color: #1d4ed8; }
+    [data-theme="dark"] .gh-alert-warning { background: rgba(217, 119, 6, .14) !important; }
+    [data-theme="dark"] .gh-alert-caution { background: rgba(220, 38, 38, .14) !important; }
+    [data-theme="dark"] .gh-alert-important { background: rgba(124, 58, 237, .14) !important; }
+    [data-theme="dark"] .gh-alert-tip { background: rgba(22, 163, 74, .14) !important; }
+    [data-theme="dark"] .gh-alert-note { background: rgba(37, 99, 235, .14) !important; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .prose table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .prose th {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    .prose td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text-2);
+    }
+    .prose tr:last-child td { border-bottom: none; }
+    .prose tbody tr:hover { background: var(--primary-soft); }
+    .conflict-cell { background: #fef2f2; color: #b91c1c; font-weight: 700; }
+    [data-theme="dark"] .conflict-cell { background: rgba(220, 38, 38, .22); color: #fca5a5; }
+
+    /* Code Blocks */
+    .code-wrap {
+      margin: 14px 0 16px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      background: var(--code-bg);
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .copy-btn {
+      background: rgba(255, 255, 255, .1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 5px;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, .22); }
+    .code-pre {
+      margin: 0;
+      padding: 13px 15px;
+      overflow-x: auto;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.62;
+      color: var(--code-fg);
+    }
+    .code-pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    /* Knowledge Map Native Flow */
+    .km-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 8px;
+      margin: 16px 0 18px;
+      padding: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .km-card {
+      flex: 1 1 155px;
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--primary-border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      box-shadow: var(--shadow);
+    }
+    .km-badge {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .km-title { font-size: 12.5px; font-weight: 800; color: var(--text); line-height: 1.35; }
+    .km-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+    .km-arrow {
+      display: flex;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    /* Answer Details (题答分离) */
+    details.answer-box {
+      border: 1px solid var(--primary-border);
+      background: var(--surface-2);
+      border-radius: 10px;
+      margin: 10px 0 18px;
+      overflow: hidden;
+    }
+    details.answer-box > summary {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--primary);
+      background: var(--primary-soft);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+    details.answer-box > summary::-webkit-details-marker { display: none; }
+    details.answer-box > summary::before {
+      content: "▶";
+      font-size: 11px;
+      transition: transform .15s;
+    }
+    details.answer-box[open] > summary::before {
+      transform: rotate(90deg);
+    }
+    details.answer-box[open] > summary {
+      border-bottom: 1px solid var(--primary-border);
+    }
+    .answer-body {
+      padding: 14px 16px;
+      background: var(--surface);
+      color: var(--text-2);
+    }
+
+    /* Figures & Inline SVG */
+    .doc-figure {
+      margin: 16px 0 18px;
+      padding: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .svg-canvas {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+    .inline-svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .zoomable-img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      background: #ffffff;
+      cursor: zoom-in;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+      transition: transform .15s;
+    }
+    .zoomable-img:hover { transform: scale(1.006); }
+    .doc-figure figcaption {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Math Styling */
+    .math-display {
+      overflow-x: auto;
+      margin: 12px 0;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border-radius: 8px;
+      text-align: center;
+      font-size: 15.5px;
+    }
+    .math-inline { font-size: 1.02em; }
+    .math-fallback .mfrac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      font-size: 0.9em;
+    }
+    .math-fallback .mnum { border-bottom: 1px solid currentColor; padding: 0 4px; line-height: 1.25; }
+    .math-fallback .mden { padding: 0 4px; line-height: 1.25; }
+
+    /* Chapter Pager */
+    .chap-pager {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .pager-spacer { flex: 1; }
+    .pager-btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 9px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pager-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    /* Index Grid Cards */
+    .lec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+      margin: 16px 0 22px;
+    }
+    .lec-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      transition: border-color .15s, transform .12s;
+    }
+    .lec-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      text-decoration: none;
+    }
+    .lec-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .lec-card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.38;
+    }
+    .lec-card-desc {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+    .lec-card-foot {
+      margin-top: auto;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(2, 6, 23, .88);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 84vh;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+      cursor: zoom-out;
+    }
+    .lightbox-cap {
+      color: #e2e8f0;
+      font-size: 13.5px;
+      margin-top: 12px;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .lightbox-close {
+      position: fixed;
+      top: 16px;
+      right: 22px;
+      background: rgba(255, 255, 255, .15);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .search-flash { animation: flashBg 2.2s ease; }
+    @keyframes flashBg {
+      0%, 25% { background: #fef08a; color: #111827; }
+      100% { background: transparent; }
+    }
+
+    /* Word-Style Highlighter Marks */
+    .hl-mark {
+      padding: 1px 4px;
+      border-radius: 4px;
+      cursor: pointer;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+      transition: filter .12s, outline-color .12s;
+    }
+    .hl-mark:hover {
+      filter: brightness(1.08);
+      outline: 2px solid rgba(15, 23, 42, .35);
+    }
+    [data-theme="dark"] .hl-mark:hover {
+      outline: 2px solid rgba(255, 255, 255, .45);
+    }
+    .hl-mark.hl-green, .hl-mark.hl-green * { background: #15803d !important; color: #ffffff !important; font-weight: 600; }
+    [data-theme="dark"] .hl-mark.hl-green, [data-theme="dark"] .hl-mark.hl-green * { background: #166534 !important; color: #f8fafc !important; }
+    .hl-mark.hl-teal, .hl-mark.hl-teal * { background: #0f766e !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-red, .hl-mark.hl-red * { background: #b91c1c !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-purple, .hl-mark.hl-purple * { background: #6d28d9 !important; color: #ffffff !important; font-weight: 600; }
+    .hl-mark.hl-yellow, .hl-mark.hl-yellow * { background: #fde047 !important; color: #0f172a !important; }
+    .prose code .hl-mark { padding: 0 3px; border-radius: 3px; }
+
+    /* Floating Word-Style Selection Toolbar */
+    .hl-toolbar {
+      position: fixed;
+      z-index: 160;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(2, 6, 23, .38);
+      transform: translate(-50%, -100%);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .hl-toolbar.open { display: flex; }
+    .hl-toolbar-sep { width: 1px; height: 18px; background: #334155; margin: 0 2px; }
+    .hl-swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, .28);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+      transition: transform .1s, border-color .1s;
+    }
+    .hl-swatch:hover { transform: scale(1.06); border-color: #ffffff; }
+    .hl-sw-green { background: #15803d; }
+    .hl-sw-teal { background: #0f766e; }
+    .hl-sw-red { background: #b91c1c; }
+    .hl-sw-purple { background: #6d28d9; }
+    .hl-sw-yellow { background: #fde047; color: #0f172a; }
+    .hl-sw-erase { background: rgba(255, 255, 255, .12); color: #e2e8f0; border-color: rgba(255, 255, 255, .2); }
+    .hl-sw-erase:hover { background: #dc2626; color: #ffffff; }
+
+    /* Highlights Drawer Panel */
+    .hl-drawer {
+      position: fixed;
+      top: 58px;
+      right: 0;
+      width: 360px;
+      max-width: 92vw;
+      height: calc(100vh - 58px);
+      z-index: 140;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: -8px 0 32px rgba(2, 6, 23, .22);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(105%);
+      transition: transform .22s ease;
+    }
+    .hl-drawer.open { transform: translateX(0); }
+    .hl-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .hl-drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hl-drawer-foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .hl-card {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: border-color .12s;
+    }
+    .hl-card:hover { border-color: var(--primary); }
+    .hl-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .hl-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .hl-card-txt { font-size: 12.8px; color: var(--text); line-height: 1.48; word-break: break-word; }
+    .hl-del-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 800; padding: 0 4px; border-radius: 4px; }
+    .hl-del-btn:hover { background: #fee2e2; color: #b91c1c; }
+
+    /* Side-by-Side Continuous Original PPT Pane */
+    .chap-ppt-btn {
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .14s;
+      margin: 2px 4px;
+    }
+    .chap-ppt-btn:hover { background: var(--primary); color: #ffffff; }
+    .tb-btn-ppt { border-color: #15803d; color: #15803d; background: rgba(21, 128, 61, .08); }
+    [data-theme="dark"] .tb-btn-ppt { border-color: #4ade80; color: #4ade80; background: rgba(74, 222, 128, .12); }
+    .tb-btn-ppt:hover, .tb-btn-ppt.active { background: #15803d; border-color: #15803d; color: #ffffff; }
+
+    .ppt-resizer {
+      display: none;
+      width: 6px;
+      cursor: col-resize;
+      background: var(--border);
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      z-index: 30;
+      transition: background .15s;
+    }
+    .ppt-resizer:hover, .ppt-resizer.dragging { background: var(--primary); }
+    .ppt-pane {
+      display: none;
+      flex-direction: column;
+      position: sticky;
+      top: 58px;
+      height: calc(100vh - 58px);
+      background: var(--surface-2);
+      border-left: 1px solid var(--border);
+      min-width: 0;
+      overflow: hidden;
+    }
+    .ppt-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .ppt-select {
+      flex: 1 1 180px;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+    .ppt-select:focus { border-color: var(--primary); }
+    .ppt-jump-wrap { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .ppt-jump-input {
+      width: 48px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .ppt-jump-input:focus { border-color: var(--primary); }
+    .ppt-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 56px; display: block; }
+    .ppt-slide-card {
+      display: block;
+      width: 100%;
+      margin-bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 12px;
+    }
+    .ppt-slide-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-radius: 10px 10px 0 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .ppt-slide-num { color: var(--primary); font-weight: 800; }
+    .ppt-slide-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #ffffff;
+      border-radius: 0 0 10px 10px;
+      box-shadow: none;
+    }
+
+    /* Split-Screen & Desktop Collapsible Sidebar States */
+    [data-sb="hidden"] .shell { grid-template-columns: 0px minmax(0, 1fr) 235px; }
+    [data-sb="hidden"] .sidebar { width: 0; padding: 0; border-right: none; overflow: hidden; }
+    [data-ppt="open"] .subtoc { display: none !important; }
+    [data-ppt="open"] .shell { grid-template-columns: 225px minmax(320px, 1fr) 6px var(--ppt-w, 46vw); }
+    [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 0px minmax(320px, 1fr) 6px var(--ppt-w, 49vw); }
+    [data-ppt="open"] .ppt-resizer { display: block; }
+    [data-ppt="open"] .ppt-pane { display: flex; }
+    [data-ppt="open"] .main { max-width: none; padding: 20px 22px 64px; }
+    [data-ppt="open"] .chapter-sec { padding: 22px 24px 26px; }
+
+    /* Responsive */
+    #sidebar-toggle { display: inline-block; }
+    @media (max-width: 1220px) {
+      .shell { grid-template-columns: 260px minmax(0, 1fr); }
+      [data-sb="hidden"] .shell { grid-template-columns: 0px minmax(0, 1fr); }
+      .subtoc { display: none; }
+      [data-ppt="open"] .shell { grid-template-columns: 215px minmax(280px, 1fr) 6px var(--ppt-w, 46vw); }
+      [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 0px minmax(280px, 1fr) 6px var(--ppt-w, 49vw); }
+    }
+    @media (max-width: 860px) {
+      .brand-sub { display: none; }
+      .search-box { width: 150px; }
+      .shell, [data-ppt="open"] .shell, [data-sb="hidden"] .shell, [data-ppt="open"][data-sb="hidden"] .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 58px;
+        width: 285px;
+        z-index: 80;
+        transform: translateX(-100%);
+        transition: transform .2s;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, .2);
+      }
+      .sidebar.open { transform: translateX(0); width: 285px; padding: 14px 10px 28px; border-right: 1px solid var(--border); }
+      .ppt-resizer { display: none !important; }
+      [data-ppt="open"] .ppt-pane {
+        position: fixed;
+        right: 0;
+        top: 58px;
+        width: 92vw;
+        z-index: 95;
+        box-shadow: -8px 0 32px rgba(0, 0, 0, .3);
+      }
+      .main { padding: 14px 12px 48px; }
+      .chapter-sec { padding: 18px 16px; }
+    }
+
+    /* Print / Export PDF */
+    @media print {
+      .topbar, .sidebar, .subtoc, .chap-pager, .copy-btn, .lightbox, .hl-toolbar, .hl-drawer, .ppt-pane, .ppt-resizer, .chap-ppt-btn { display: none !important; }
+      .hl-mark { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .shell { display: block; }
+      .main { max-width: none; padding: 0; }
+      .chapter-sec { box-shadow: none; border: none; padding: 0; }
+      .doc-figure, .code-wrap, .table-wrap { break-inside: avoid; }
+      details.answer-box > * { display: block !important; }
+    }
+
+  </style>
+</head>
+<body>
+  <!-- ==================== TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="sidebar-toggle" class="tb-btn" onclick="toggleSidebar()">☰ 目录</button>
+      <a class="brand-title" href="index.html">COMP3173 编译原理</a>
+      <span class="brand-sub">Lec12 · 类型系统 Part 2（布尔、语句、函数与 Ex2）</span>
+    </div>
+    <div class="top-actions">
+      <div class="search-box">
+        <span class="search-ico">🔍</span>
+        <input id="global-search" type="search" placeholder="本页搜索 (Ctrl+K)..." autocomplete="off" />
+        <div id="search-results" class="search-dropdown"></div>
+      </div>
+      <button type="button" id="hl-drawer-btn" class="tb-btn" onclick="toggleHlDrawer()" title="查看、跳转或备份本页涂色重点">🖍️ 重点 (<span id="hl-count">0</span>)</button>
+      <button type="button" class="tb-btn" onclick="printPage()" title="打印或另存为 PDF（自动展开答案）">打印/PDF</button>
+      <button type="button" id="theme-btn" class="tb-btn" onclick="toggleTheme()">🌙 深色</button>
+      <button type="button" id="ppt-btn" class="tb-btn tb-btn-ppt" onclick="togglePptPane()" title="在右侧整页展开原版 PPT 对照复习">📊 原版 PPT (57页)</button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN 3-COLUMN SHELL ==================== -->
+  <div class="shell">
+    <!-- LEFT SIDEBAR: Course Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="课程章节导航">
+      <div class="nav-group">
+  <div class="nav-group-title">一、总目录与知识路线</div>
+  <a class="nav-item" href="index.html"><span class="nav-badge nav-badge-summary">总目录</span><span class="nav-text">课程总览与知识依赖图</span></a>
+</div>
+<div class="nav-group">
+  <div class="nav-group-title">二、分讲精讲讲义（13 讲 · 435 页）</div>
+<a class="nav-item" href="Lec01_Introduction.html"><span class="nav-badge nav-badge-lectures">L01</span><span class="nav-text">编译器概论与工作阶段</span></a>
+  <a class="nav-item" href="Lec02_Regular_Expression.html"><span class="nav-badge nav-badge-lectures">L02</span><span class="nav-text">词法分析：正则表达式与正则定义</span></a>
+  <a class="nav-item" href="Lec03_Finite_Automata.html"><span class="nav-badge nav-badge-lectures">L03</span><span class="nav-text">词法分析：有限自动机与扫描器实现</span></a>
+  <a class="nav-item" href="Lec04_Context_Free_Grammar.html"><span class="nav-badge nav-badge-lectures">L04</span><span class="nav-text">语法分析：上下文无关文法与 PDA</span></a>
+  <a class="nav-item" href="Lec05_Top_Down_Parsing.html"><span class="nav-badge nav-badge-lectures">L05</span><span class="nav-text">自顶向下分析：递归下降、左因子与消左递归</span></a>
+  <a class="nav-item" href="Lec06_Nonrecursive_Predictive_Parser.html"><span class="nav-badge nav-badge-lectures">L06</span><span class="nav-text">非递归预测分析：FIRST、FOLLOW 与 LL(1) 表</span></a>
+  <a class="nav-item" href="Lec07_Bottom_Up_Parsing.html"><span class="nav-badge nav-badge-lectures">L07</span><span class="nav-text">自底向上分析与 LR 分析算法</span></a>
+  <a class="nav-item" href="Lec08_SLR_Parser_Construction.html"><span class="nav-badge nav-badge-lectures">L08</span><span class="nav-text">SLR(1) 分析表构造与项目集 DFA</span></a>
+  <a class="nav-item" href="Lec09_Other_Bottom_Up_Parsing.html"><span class="nav-badge nav-badge-lectures">L09</span><span class="nav-text">其他自底向上分析：LR(0)、LR(1) 与 LALR(1)</span></a>
+  <a class="nav-item" href="Lec10_Syntax_Directed_Translation.html"><span class="nav-badge nav-badge-lectures">L10</span><span class="nav-text">语义分析：语法制导翻译 (SDT/SDD)</span></a>
+  <a class="nav-item" href="Lec11_Type_System_Part1.html"><span class="nav-badge nav-badge-lectures">L11</span><span class="nav-text">语义分析：类型系统与类型检查 (Part 1)</span></a>
+  <a class="nav-item active" href="Lec12_Type_System_Part2.html"><span class="nav-badge nav-badge-lectures">L12</span><span class="nav-text">语义分析：布尔、语句、函数类型检查 (Part 2)</span></a>
+  <a class="nav-item" href="Lec13_Intermediate_Code_Generation.html"><span class="nav-badge nav-badge-lectures">L13</span><span class="nav-text">中间代码生成（三地址码）与代码优化</span></a>
+</div>
+    </aside>
+
+    <!-- CENTER CONTENT: Lecture Review Body -->
+    <main class="main" id="main-content">
+      <article class="chapter-sec" id="sec-lec12">
+        <div class="chap-meta">
+          <div class="chap-meta-left">
+            <span class="chap-badge chap-badge-lectures">Lec12</span>
+            <span class="chap-file">Lec12 Semantic Analysis - Type System Part 2.pptx (22p) + Type Checking Example 2.pptx (35p)</span>
+          </div>
+          <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec12', 1)">📊 分屏对照原版 PPT（共 57 页）</button>
+        </div>
+        <div class="prose">
+          
+<!-- ==================== MODULE 1: 学习目标 ==================== -->
+<h2 id="lec12-obj">1. 学习目标与本讲路线图 <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec12', 2)">📄 对照原版 PPT 第 2 页</button></h2>
+<p><em>来源说明：整合 <code>Lec12 Semantic Analysis - Type System Part 2.pptx</code>（22 页）及配套独立全步推演课件 <code>Type Checking Example 2.pptx</code>（35 页，可在右上角 PPT 窗随时切换查看原片）。</em></p>
+<ul>
+  <li>掌握 <strong>布尔表达式（Booleans）</strong> 与 <strong>关系运算（<code>relat_op</code>）</strong> 的类型检查规则，明确比较运算返回 <code>boolean</code> 的特点。</li>
+  <li>掌握 <strong>语句（Statements）</strong> 的类型设计理念——为什么正确语句的类型规定为 <strong><code>void</code></strong>，且只要出现一处类型出错便会向全局传播 <code>type_error</code>。</li>
+  <li>深刻理解 <strong>函数声明与调用（Functions）</strong> 的三大重点：形参 <code>addtype</code> 注入局部作用域、返回类型比对与函数箭头类型 <span class="math-inline" data-tex="s \to t">s \to t</span> 构造、函数结束时 <code>removetype</code> 销毁形参、以及它与数理逻辑 <strong>Modus Ponens</strong> 的同构关系。</li>
+  <li>完整复现 <code>Type Checking Example 2.pptx</code> 对 <code>bool x; bool f(int a) a &lt; 0; x = f(0)$</code> 的全部 33 步归约 + 符号表动态生灭生命周期。</li>
+</ul>
+<div class="km-flow"><div class="km-card"><div class="km-badge">1</div><div><div class="km-title">1. 布尔与关系规则</div><div class="km-sub">relat_op 要求左右相等(int/char)→bool</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">2</div><div><div class="km-title">2. 语句与 void 类型</div><div class="km-sub">if/while 条件必为 bool，语句自身 void</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">3</div><div><div class="km-title">3. 函数作用域生命周期</div><div class="km-sub">进函数前 addtype(形参)，出函数删形参</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">4</div><div><div class="km-title">4. 函数调用与逻辑</div><div class="km-sub">s→t 匹配 s 得 t ≡ Modus Ponens</div></div></div><div class="km-arrow">→</div><div class="km-card"><div class="km-badge">5</div><div><div class="km-title">5. 33 步 Ex2 全例</div><div class="km-sub">看清移进-归约如何驱动符号表生灭</div></div></div></div>
+
+<!-- ==================== MODULE 2: 前置知识与衔接 ==================== -->
+<h2 id="lec12-prereq">2. 前置知识与课程衔接</h2>
+<ul>
+  <li><strong>上承 <a href="Lec11_Type_System_Part1.html">Lec11</a></strong>：延续类型表达式与 <code>addtype / lookup / type_error</code> 核心接口。</li>
+  <li><strong>衔接 <a href="Lec07_Bottom_Up_Parsing.html">Lec07</a>–<a href="Lec08_SLR_Parser_Construction.html">Lec08</a></strong>：在 Example 2（35 页动画）里，每一步类型动作都是在 Shift-Reduce 归约产生式的那一瞬间被触发的！</li>
+</ul>
+
+<!-- ==================== MODULE 3: 主体精讲 ==================== -->
+<h2 id="lec12-body">3. 布尔、语句、函数规则与 33 步全例精讲</h2>
+
+<h3 id="lec12-bool">3.1 布尔类型与关系表达式（Slide 3–8） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec12', 5)">📄 对照原版 PPT 第 5 页</button></h3>
+<div class="concept-card">
+  <ul>
+    <li>新增类型 <code>T₁ → boolean</code>（结果类型记为 <code>bool</code>），以及常量 <code>E → true | false</code>（<code>E.type := bool</code>）。</li>
+    <li><strong>逻辑运算</strong>：
+      <ul>
+        <li><code>E₁ → not E₂</code>：若 <code>E₂.type == bool</code> 则 <code>E₁.type := bool</code>，否则 <code>type_error</code>。</li>
+        <li><code>E₁ → E₂ bool_op E₃</code>（如 <code>and / or</code>）：若左右均为 <code>bool</code> 则 <code>bool</code>，否则 <code>type_error</code>。</li>
+      </ul>
+    </li>
+    <li><strong>关系运算（Slide 7）</strong>：<code>E₁ → E₂ relat_op E₃</code>（如 <code>&lt;, &gt;, ==</code>）：
+      <br/>在本教学语言中允许同为整型或同为字符比较：<code>if ((E₂.type == integer and E₃.type == integer) or (E₂.type == character and E₃.type == character)) then E₁.type := bool else E₁.type := type_error</code>。</li>
+  </ul>
+</div>
+<blockquote class="gh-alert-warning"><div class="gh-alert-title">原课件重复下标勘误（Lec12 Slide 5, 14, 20）</div><p>在 Slide 5、Slide 14 和 Slide 20 的文法总结框中，关系表达式产生式被错写成了重复下标 <code>E₁ → E₂ relat_op E₂</code>；而在具体讲解页面 Slide 7（以及 Example 2 Step 19）里均正确写作 <strong><code>E₁ → E₂ relat_op E₃</code></strong>。手写时务必使用 <code>E₂</code> 和 <code>E₃</code> 区分左右两个操作数。</p></blockquote>
+
+<h3 id="lec12-stmt">3.2 语句（Statements）的类型检查：为什么用 <code>void</code>？（Slide 9–14） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec12', 10)">📄 对照原版 PPT 第 10 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 为什么语句也有 <code>S.type</code>？</strong> 语句不计算返回值，因此只要语句内部一切合法，统一赋予特殊基本类型 <strong><code>void</code></strong>；但只要语句条件或子语句里出错，就赋 <strong><code>type_error</code></strong> 并沿着控制流树继续向上传递！</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>语句产生式（Slide 10–14）</th><th>类型检查规则与判断条件</th></tr></thead>
+    <tbody>
+      <tr><td><code>S → id = E</code>（赋值）</td><td><code>if (lookup(id.entry) == E.type) then S.type := void else S.type := type_error</code></td></tr>
+      <tr><td><code>S₁ → if E then S₂</code></td><td><code>if (E.type == bool) then S₁.type := S₂.type else S₁.type := type_error</code>（注意：若条件合法，结果取决于子语句 <code>S₂</code>！）</td></tr>
+      <tr><td><code>S₁ → while E do S₂</code></td><td><code>if (E.type == bool) then S₁.type := S₂.type else S₁.type := type_error</code></td></tr>
+      <tr><td><code>S₁ → S₂ ; S₃</code>（顺序）</td><td><code>if (S₂.type == void and S₃.type == void) then S₁.type := void else S₁.type := type_error</code></td></tr>
+    </tbody>
+  </table></div>
+</div>
+
+<h3 id="lec12-func">3.3 函数声明、作用域生命周期与 Modus Ponens（Slide 15–21） <button type="button" class="chap-ppt-btn" onclick="openPptAt('Lec12', 18)">📄 对照原版 PPT 第 18 页</button></h3>
+<div class="concept-card">
+  <p><strong>1. 函数定义声明（Slide 15–18）</strong>：规则 <strong><span class="math-inline" data-tex="D \to T_1\;\text{id}_1\;(\;T_2\;\text{id}_2\;)\;E">D \to T_1\;\text{id}_1\;(\;T_2\;\text{id}_2\;)\;E</span></strong>（即返回类型为 <span class="math-inline" data-tex="T_1">T_1</span>、函数名 <span class="math-inline" data-tex="\text{id}_1">\text{id}_1</span>、单参数 <span class="math-inline" data-tex="\text{id}_2 : T_2">\text{id}_2 : T_2</span>、函数体为单一表达式 <span class="math-inline" data-tex="E">E</span>）。</p>
+  <p><strong>难点：为什么不能像普通变量那样只等 <code>D</code> 整个归约时才执行动作？</strong><br/>
+  因为函数体 <code>E</code> 里会引用形参 <code>id₂</code>（如 <code>a &lt; 0</code>）！如果在 LR 归约整条 <code>D</code> 之前还没把 <code>id₂</code> 塞进符号表，检查 <code>E</code> 时 <code>lookup(a)</code> 就会失败；而函数体结束后，<code>id₂</code> 在外部世界又不该再存在！于是<strong>必须在时间上拆成两半</strong>：</p>
+  <ol>
+    <li><strong>进入函数体 <span class="math-inline" data-tex="E">E</span> 之前（读完参数宣言 <span class="math-inline" data-tex="T_2\;\text{id}_2">T_2\;\text{id}_2</span> 时）</strong>：执行 <code>addtype(id₂.entry, T₂.type)</code>，让参数在函数作用域内生效；</li>
+    <li><strong>整条函数声明归约完成时（Slide 18）</strong>：
+      <ul>
+        <li>核对函数体返回值与声明是否一致：<code>if (E.type == T₁.type) then addtype(id₁.entry, T₂.type → T₁.type) else addtype(id₁.entry, type_error)</code>；</li>
+        <li><strong>立刻撤销形参作用域：<code>removetype(id₂.entry)</code></strong>（把形参从符号表中弹出！）。</li>
+      </ul>
+    </li>
+  </ol>
+  <p><strong>2. 函数调用规则（Slide 19）与逻辑学同构（Slide 21）</strong>：规则 <code>E₁ → E₂ ( E₃ )</code>：</p>
+  <div class="math-display" data-tex="\text{if } (E_2.\text{type} == s \to t \;\land\; E_3.\text{type} == s) \text{ then } E_1.\text{type} := t \text{ else } E_1.\text{type} := \text{type\_error}">\text{if } (E_2.\text{type} == s \to t \;\land\; E_3.\text{type} == s) \text{ then } E_1.\text{type} := t \text{ else } E_1.\text{type} := \text{type\_error}</div>
+  <p><strong>Slide 21 深刻联系（Curry-Howard 同构 / Modus Ponens）</strong>：抽掉文法符号只保留前提和结论，函数调用规则就是数理逻辑经典的<strong>肯定前件式（Modus Ponens）</strong>：已知 <span class="math-inline" data-tex="p \to q">p \to q</span> 且 <span class="math-inline" data-tex="p">p</span> 成立，推出 <span class="math-inline" data-tex="q">q</span> 成立（对应：有 <span class="math-inline" data-tex="s \to t">s \to t</span> 且实参有类型 <span class="math-inline" data-tex="s">s</span>，推出返回值类型 <span class="math-inline" data-tex="t">t</span>）！因此<strong>编译器的静态类型检查在数学本质上就是一种机械化的定理证明</strong>。</p>
+</div>
+
+<h3 id="lec12-ex2">3.4 Type Checking Example 2 完整全步推演（35 页动画，Step 0–33） <button type="button" class="chap-ppt-btn" onclick="openPptAt('TypeCheckingEx2', 1)">📄 对照原版 PPT 第 1 页</button></h3>
+<blockquote class="gh-alert-note"><div class="gh-alert-title">Type Checking Example 2.pptx 必读前置说明（Slide 1）</div>
+<ul>
+  <li>原课件 Slide 1 明确注明：配置栈中出现的红色状态号 <code>1, 2, 3...</code> 只是<strong>示意编号</strong>（工程中需按 Lec08 构表）。</li>
+  <li>Slide 1 文字预告说参数动作拆在 Step 13 与 Step 21，而实际逐页动画中，<strong><code>addtype(a, integer)</code> 实际触发在 Step 12（Slide 14 移进 <code>a</code> 时），<code>remove(a)</code> 与函数注册实际触发在 Step 20（Slide 22 归约 <code>D→T₁ id₁ (T₂ id₂) E</code> 时）</strong>——点击下方关键页按钮可直接对照原片验证！</li>
+</ul>
+</blockquote><figure class="doc-figure"><div class="svg-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 292" class="inline-svg" role="img" aria-label="图 12-1：Type Checking Example 2 完整程序 bool x; bool f(int a) a &lt; 0; x = f(0)$ 的语义与作用域注释树">
+<rect x="295" y="10" width="160" height="28" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="375" y="29" text-anchor="middle" font-size="12.5" font-weight="700">P [type = void] (Acc ✓)</text>
+
+<line x1="335" y1="38" x2="215" y2="70" stroke="#64748b" stroke-width="1.5"/>
+<line x1="375" y1="38" x2="375" y2="70" stroke="#64748b" stroke-width="1.5"/>
+<line x1="415" y1="38" x2="575" y2="70" stroke="#64748b" stroke-width="1.5"/>
+
+<!-- D1 -> D2 ; D3 -->
+<rect x="165" y="70" width="100" height="26" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+<text x="215" y="87" text-anchor="middle" font-size="12" font-weight="700">D₁ (声明总树)</text>
+<text x="375" y="88" text-anchor="middle" font-size="14" font-weight="700">;</text>
+
+<line x1="180" y1="96" x2="85" y2="132" stroke="#64748b" stroke-width="1.4"/>
+<line x1="250" y1="96" x2="325" y2="132" stroke="#64748b" stroke-width="1.4"/>
+<rect x="20" y="132" width="130" height="28" rx="5" fill="#eff6ff" stroke="#2563eb"/>
+<text x="85" y="149" text-anchor="middle" font-size="11" font-weight="700">D₂: bool x [x→bool]</text>
+
+<rect x="195" y="132" width="260" height="28" rx="5" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="325" y="150" text-anchor="middle" font-size="11" font-weight="700">D₃: bool f(int a) a&lt;0 [f→(int→bool), 删 a]</text>
+
+<line x1="250" y1="160" x2="155" y2="200" stroke="#64748b" stroke-width="1.4"/>
+<line x1="315" y1="160" x2="295" y2="200" stroke="#64748b" stroke-width="1.4"/>
+<line x1="395" y1="160" x2="415" y2="200" stroke="#64748b" stroke-width="1.4"/>
+
+<rect x="100" y="200" width="110" height="24" rx="4" fill="#fef3c7" stroke="#d97706"/>
+<text x="155" y="216" text-anchor="middle" font-size="10.5">T₁[bool] id₁(f)</text>
+<rect x="225" y="200" width="135" height="24" rx="4" fill="#fef3c7" stroke="#d97706"/>
+<text x="292" y="216" text-anchor="middle" font-size="10.5">(T₂[int] id₂(a)) +addtype(a)</text>
+<rect x="372" y="200" width="120" height="24" rx="4" fill="#dcfce7" stroke="#16a34a"/>
+<text x="432" y="216" text-anchor="middle" font-size="10.5" font-weight="700">E: a&lt;0 [bool == T₁!]</text>
+
+<line x1="432" y1="224" x2="432" y2="254" stroke="#64748b" stroke-width="1.4"/>
+<rect x="355" y="254" width="155" height="24" rx="4" fill="#f8fafc" stroke="#64748b"/>
+<text x="432" y="270" text-anchor="middle" font-size="10.5">E[int](a) &lt; E[int](0)</text>
+
+<!-- S -> id(x) = E(f(0)) -->
+<rect x="495" y="70" width="170" height="28" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+<text x="580" y="88" text-anchor="middle" font-size="11.5" font-weight="700">S: x = f(0) [type = void]</text>
+<line x1="540" y1="98" x2="530" y2="132" stroke="#64748b" stroke-width="1.4"/>
+<line x1="615" y1="98" x2="645" y2="132" stroke="#64748b" stroke-width="1.4"/>
+<rect x="495" y="132" width="75" height="24" rx="4" fill="#fef3c7" stroke="#d97706"/>
+<text x="532" y="148" text-anchor="middle" font-size="10.8">id(x)[bool]</text>
+<rect x="585" y="132" width="140" height="24" rx="4" fill="#eff6ff" stroke="#2563eb"/>
+<text x="655" y="148" text-anchor="middle" font-size="10.8">E: f(0) [bool]</text>
+
+<line x1="630" y1="156" x2="600" y2="200" stroke="#64748b" stroke-width="1.4"/>
+<line x1="675" y1="156" x2="700" y2="200" stroke="#64748b" stroke-width="1.4"/>
+<rect x="530" y="200" width="115" height="24" rx="4" fill="#eff6ff" stroke="#2563eb"/>
+<text x="587" y="216" text-anchor="middle" font-size="10.5">E₂(f)[int→bool]</text>
+<rect x="655" y="200" width="82" height="24" rx="4" fill="#fef3c7" stroke="#d97706"/>
+<text x="696" y="216" text-anchor="middle" font-size="10.5">E₃(0)[int]</text>
+</svg></div><figcaption>图 12-1：Type Checking Example 2 完整程序 bool x; bool f(int a) a < 0; x = f(0)$ 的语义与作用域注释树</figcaption></figure>
+<p><strong>输入程序</strong>：<code>bool x; bool f(int a) a &lt; 0; x = f(0)$</code>。核心里程碑步骤与符号表动态生灭表：</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>步骤 / 原片</th><th>Parsing 动作</th><th>Type Checking 语义动作</th><th>当时符号表快照</th></tr></thead>
+  <tbody>
+    <tr><td>Step 0–5 <button type="button" class="chap-ppt-btn" onclick="openPptAt('TypeCheckingEx2', 6)">📄 对照原版 PPT 第 6 页</button></td><td><code>shift bool → T → id(x)</code>，<code>reduce D → T id</code></td><td><code>T.type := bool</code>，<code>addtype(x, bool)</code></td><td><code>{ x : bool }</code></td></tr>
+    <tr><td>Step 6–12 <button type="button" class="chap-ppt-btn" onclick="openPptAt('TypeCheckingEx2', 14)">📄 对照原版 PPT 第 14 页</button></td><td>读入 <code>; bool f ( int a</code>（Step 12 移进 <code>a</code>）</td><td><code>T₁=bool</code>, <code>T₂=int</code>；<strong>进入函数体前 <code>addtype(a, int)</code></strong></td><td><code>{ x : bool, a : int }</code></td></tr>
+    <tr><td>Step 13–19 <button type="button" class="chap-ppt-btn" onclick="openPptAt('TypeCheckingEx2', 21)">📄 对照原版 PPT 第 21 页</button></td><td>移进 <code>)</code>，规约 <code>a &lt; 0</code> 为 <code>E₁ → E₂ rel_op E₃</code></td><td>查表得 <code>a: int</code>，<code>0: int</code> ⇒ <strong><code>E₁.type := bool</code></strong></td><td><code>{ x : bool, a : int }</code></td></tr>
+    <tr><td>Step 20–21 <button type="button" class="chap-ppt-btn" onclick="openPptAt('TypeCheckingEx2', 22)">📄 对照原版 PPT 第 22 页</button></td><td><strong><code>reduce D → T₁ id₁ (T₂ id₂) E</code></strong>，再 <code>D₁→D₂;D₃</code></td><td>校验 <code>E.type(bool) == T₁.type(bool)</code> ⇒ <code>addtype(f, int→bool)</code>；<strong>立即 <code>remove(a)</code></strong></td><td><strong><code>{ x : bool, f : int → bool }</code></strong>（<code>a</code> 已销毁！）</td></tr>
+    <tr><td>Step 22–31 <button type="button" class="chap-ppt-btn" onclick="openPptAt('TypeCheckingEx2', 33)">📄 对照原版 PPT 第 33 页</button></td><td>读入 <code>; x = f ( 0 )</code>，归约 <code>E₁ → E₂(E₃)</code></td><td>查表 <code>f: int→bool</code> 且实参 <code>0: int</code>（Modus Ponens！）⇒ <strong><code>f(0).type := bool</code></strong></td><td><code>{ x : bool, f : int → bool }</code></td></tr>
+    <tr><td>Step 32–33 <button type="button" class="chap-ppt-btn" onclick="openPptAt('TypeCheckingEx2', 35)">📄 对照原版 PPT 第 35 页</button></td><td><code>reduce S → id = E</code>，<code>reduce P → D ; S</code></td><td>查表 <code>x: bool == f(0): bool</code> ⇒ <code>S.type := void</code>，整串接受 ✓</td><td><code>{ x : bool, f : int → bool }</code></td></tr>
+  </tbody>
+</table></div>
+
+<!-- ==================== MODULE 4: 易错点与诊断 ==================== -->
+<h2 id="lec12-pitfalls">4. 易错点与错误诊断</h2>
+<ol>
+  <li><strong>在函数声明结束时忘了执行 <code>removetype(id₂.entry)</code></strong>：形参是局部变量！如果忘了删除 <code>a</code>，外部主程序误写 <code>x = a</code> 时编译器会去查出函数形参并放行，导致严重的作用域泄漏 Bug。</li>
+  <li><strong>把 <code>if E then S₂</code> 的成功返回类型想成 <code>E.type (bool)</code></strong>：条件虽然要求是 <code>bool</code>，但整条语句的价值在于内部动作 <code>S₂</code> 有没有类型错误，故必须赋值 <code>S₁.type := S₂.type</code>（只有 <code>S₂</code> 合法才是 <code>void</code>）！</li>
+  <li><strong>把函数体返回不一致时的错误放进“返回值”而不是函数符号表项</strong>：若 <code>bool f(int a) 1 + 2</code> 中函数体算得 <code>integer ≠ bool</code>，<code>addtype(f, type_error)</code> 会把函数自身标记失效。</li>
+</ol>
+
+<!-- ==================== MODULE 5: 解题方法与标准作答步骤 ==================== -->
+<h2 id="lec12-method">5. 解题方法与标准作答步骤</h2>
+<ol>
+  <li><strong>遇到多文件/大程序先找“符号表变化点”</strong>：每遇到变量声明 <code>D→Tid</code> 记下追加；每遇函数左圆括号/形参结束，推入形参作用域；函数体归约时核对 <code>E.type == T₁.type</code>、写下箭头类型 <code>T₂→T₁</code> 并立即画线划掉形参。</li>
+  <li><strong>所有语句层 <code>S</code> 检查两件事</strong>：第一条件分支是否严格 <code>bool</code>，第二所有子语句是否全部返回 <code>void</code>。</li>
+  <li><strong>所有函数调用 <code>f(arg)</code> 写三步证明</strong>：写出 <code>f</code> 查表所得 <code>s→t</code>、写出 <code>arg</code> 所算 <code>s'</code>、核对 <code>s == s'</code> 并得出 <code>t</code>。</li>
+</ol>
+
+<!-- ==================== MODULE 6: 自测与练习 ==================== -->
+<h2 id="lec12-quiz">6. 自测与练习（题答分离）</h2>
+
+<p><strong>练习 1（符号表与作用域查错）</strong>：紧接着 Example 2 的最后一行把 <code>x = f(0)</code> 改成 <code>x = f(a &lt; 0)</code>（即在函数外使用了形参名 <code>a</code>），结果会怎样？请指出在哪个阶段报什么错。</p>
+<details class="answer-box"><summary>点击展开完整答案、逐步推导与检查点</summary><div class="answer-body">
+<p>在 <strong>Step 20</strong> 函数声明 <code>D → bool f(int a) a &lt; 0</code> 归约完成时，已经执行了 <code>removetype(a)</code>，因此外部符号表里只有 <code>{x: bool, f: int→bool}</code>，根本没有 <code>a</code>！当后续扫描主语句中的 <code>a &lt; 0</code> 执行 <code>lookup(a)</code> 时，发现未定义（或 <code>type_error</code>），从而拦截非法作用域访问。</p>
+</div></details>
+
+<p><strong>练习 2（if-then 语句错误传播）</strong>：已知 <code>int x; bool b; if (b) then x = true</code>。请按照 Slide 11 和 Slide 10 规则给出每层节点的 <code>.type</code>。</p>
+<details class="answer-box"><summary>点击展开完整答案、逐步推导与检查点</summary><div class="answer-body">
+<ul>
+  <li>内部赋值 <code>S₂: x = true</code>：<code>lookup(x) = integer</code>，<code>true.type = bool</code>，二者不相等 ⇒ <code>S₂.type = type_error</code>。</li>
+  <li>外层 <code>S₁ → if (E) then S₂</code>：虽然条件 <code>E(b).type == bool</code> 通过了判断，但规则要求 <code>S₁.type := S₂.type</code> ⇒ 整条 <code>if</code> 语句最终得到 <strong><code>type_error</code></strong>！</li>
+</ul>
+</div></details>
+
+<!-- ==================== MODULE 7: 快速复习 ==================== -->
+<h2 id="lec12-quick">7. 快速复习速查表</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>规则族</th><th>核心要点</th></tr></thead>
+  <tbody>
+    <tr><td><code>relat_op</code></td><td><code>E₂, E₃</code> 同为 <code>int</code> 或同为 <code>char</code> ⇒ 返回 <code>bool</code>（注意下标不是两个 <code>E₂</code>）。</td></tr>
+    <tr><td>语句 <code>S</code></td><td>正确结果全为 <strong><code>void</code></strong>；<code>if / while</code> 条件要 <code>bool</code> 且继承子语句类型。</td></tr>
+    <tr><td>函数生命周期</td><td>进体前 <code>addtype(形参)</code> → 出体时核对 <code>E.type == T₁.type</code> → 存 <code>T₂→T₁</code> → <code>removetype(形参)</code>。</td></tr>
+    <tr><td>函数调用</td><td><code>(s→t) ∧ s ⊢ t</code>，同构于数理逻辑 <strong>Modus Ponens</strong>。</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ==================== MODULE 8: 跨讲联系与全页覆盖核对 ==================== -->
+<h2 id="lec12-links">8. 与其他 Lecture 的联系及全页覆盖核对</h2>
+<ul>
+  <li><strong>上承 <a href="Lec11_Type_System_Part1.html">Lec11</a></strong>：完成了从原子类型到布尔、语句和函数作用域的全部静态语义分析体系。</li>
+  <li><strong>下启 <a href="Lec13_Intermediate_Code_Generation.html">Lec13</a></strong>：一旦程序通过了全部类型检查（未出现 <code>type_error</code>），编译器便正式进入下一阶段——生成与机器无关的中间代码（Three-Address Code）并分配静态/动态内存偏移量。</li>
+</ul>
+<div class="table-wrap"><table>
+  <thead><tr><th>幻灯片范围</th><th>原片标题</th><th>本讲对应小节与处理说明</th></tr></thead>
+  <tbody>
+    <tr><td>Lec12 Slide 1–2, 22</td><td>Cover / Outline / End</td><td>目标覆盖留痕。</td></tr>
+    <tr><td>Lec12 Slide 3–8</td><td>Typing for Booleans</td><td>对应 3.1 节：<code>bool / not / bool_op / relat_op</code> 及 Slide 5 勘误。</td></tr>
+    <tr><td>Lec12 Slide 9–14</td><td>Typing for Statements</td><td>对应 3.2 节：赋值/分支/循环/序列（<code>void</code> 与 <code>type_error</code> 传播）及 Slide 14 勘误。</td></tr>
+    <tr><td>Lec12 Slide 15–21</td><td>Functions / Summary / Mathematical Logic</td><td>对应 3.3 节：作用域 <code>addtype/removetype</code>、函数调用、Slide 20 勘误与 Modus Ponens。</td></tr>
+    <tr><td>TypeCheckingEx2 Slide 1–35</td><td>Configuration &amp; Steps 0–33</td><td>对应 3.4 节：图 12-1 全程序语义树 + Slide 1 与 Step 12/20 细节全表。</td></tr>
+  </tbody>
+</table></div>
+
+        </div>
+        <div class="chap-pager"><a class="pager-btn" href="Lec11_Type_System_Part1.html">← 上一讲：Lec11 类型系统 Part 1</a><div class="pager-spacer"></div><a class="pager-btn pager-next" href="Lec13_Intermediate_Code_Generation.html">下一讲：Lec13 中间代码生成与内存布局 →</a></div>
+      </article>
+    </main>
+
+    <!-- RIGHT MINI-TOC: Current Page Sections -->
+    <aside class="subtoc" id="subtoc" aria-label="本讲小节导航">
+      <div class="subtoc-title">本讲小节导航</div>
+      <div id="subtoc-links"></div>
+    </aside>
+
+    <!-- RESIZER + ORIGINAL PPT SIDE PANE -->
+    <div id="ppt-resizer" class="ppt-resizer" title="左右拖动调节原版 PPT 宽度"></div>
+    <aside id="ppt-pane" class="ppt-pane" aria-label="原版 PPT 整页对照栏">
+      <div class="ppt-head">
+        <select id="ppt-select" class="ppt-select" onchange="selectPptDeck(this.value)" aria-label="选择原版 PPT 讲次">
+          <option value="Lec12">Lec12 · Type System Part 2（22 页）</option><option value="TypeCheckingEx2">Example 2 · 35p 全动画（35 页）</option>
+        </select>
+        <div class="ppt-jump-wrap">
+          <span>跳至第</span>
+          <input id="ppt-jump" class="ppt-jump-input" type="number" min="1" value="1" onchange="jumpPptSlide(this.value)" onkeydown="if(event.key==='Enter')jumpPptSlide(this.value)" />
+          <span>/ <span id="ppt-total">0</span> 页</span>
+        </div>
+        <button type="button" class="tb-btn" onclick="closePptPane()" title="关闭右侧原版 PPT">✕ 关闭</button>
+      </div>
+      <div id="ppt-scroll" class="ppt-scroll"></div>
+    </aside>
+  </div>
+
+  <!-- ==================== FLOATING HIGHLIGHT TOOLBAR ==================== -->
+  <div id="hl-toolbar" class="hl-toolbar" onmousedown="event.preventDefault()">
+    <button type="button" class="hl-swatch hl-sw-green" onclick="applyHighlight('green')" title="主推深绿重点 (Alt+1)">深绿重点</button>
+    <button type="button" class="hl-swatch hl-sw-teal" onclick="applyHighlight('teal')" title="深青考点 (Alt+2)">深青</button>
+    <button type="button" class="hl-swatch hl-sw-red" onclick="applyHighlight('red')" title="深红必背 (Alt+3)">深红</button>
+    <button type="button" class="hl-swatch hl-sw-purple" onclick="applyHighlight('purple')" title="深紫公式 (Alt+4)">深紫</button>
+    <button type="button" class="hl-swatch hl-sw-yellow" onclick="applyHighlight('yellow')" title="经典明黄 (Alt+5)">明黄</button>
+    <span class="hl-toolbar-sep"></span>
+    <button type="button" class="hl-swatch hl-sw-erase" onclick="eraseHighlight()" title="清除选中或点击的重点标记">✕ 擦除</button>
+  </div>
+
+  <!-- ==================== HIGHLIGHTS DRAWER ==================== -->
+  <aside id="hl-drawer" class="hl-drawer" aria-label="我的重点列表">
+    <div class="hl-drawer-head">
+      <span>🖍️ 本讲涂色重点（自动保存）</span>
+      <button type="button" class="tb-btn" onclick="toggleHlDrawer()">关闭</button>
+    </div>
+    <div id="hl-drawer-body" class="hl-drawer-body"></div>
+    <div class="hl-drawer-foot">
+      <button type="button" class="tb-btn" onclick="exportHighlights()">导出备份</button>
+      <button type="button" class="tb-btn" onclick="document.getElementById('hl-import-file').click()">导入恢复</button>
+      <input id="hl-import-file" type="file" accept=".json" style="display:none" onchange="importHighlights(event)" />
+      <button type="button" class="tb-btn" style="margin-left:auto;color:#dc2626" onclick="clearAllHighlights()">清空全部</button>
+    </div>
+  </aside>
+
+  <!-- ==================== IMAGE LIGHTBOX ==================== -->
+  <div id="lightbox" class="lightbox" onclick="closeLightbox(event)">
+    <button type="button" class="lightbox-close" onclick="closeLightbox()">关闭 (Esc)</button>
+    <img id="lb-img" src="" alt="" />
+    <div id="lb-cap" class="lightbox-cap"></div>
+  </div>
+
+  <!-- ==================== PAGE SCRIPTS ==================== -->
+  <script>
+    const PAGE_ID = "lec12";
+    const PAGE_SHORT_TITLE = "类型系统 Part 2（布尔、语句、函数与 Ex2）";
+    const SUBTOC_LIST = [{"id": "lec12-obj", "level": 2, "text": "1. 学习目标与本讲路线图 📄 对照原版 PPT 第 2 页"}, {"id": "lec12-prereq", "level": 2, "text": "2. 前置知识与课程衔接"}, {"id": "lec12-body", "level": 2, "text": "3. 布尔、语句、函数规则与 33 步全例精讲"}, {"id": "lec12-bool", "level": 3, "text": "3.1 布尔类型与关系表达式（Slide 3–8） 📄 对照原版 PPT 第 5 页"}, {"id": "lec12-stmt", "level": 3, "text": "3.2 语句（Statements）的类型检查：为什么用 void？（Slide 9–14） 📄 对照原版 PPT 第 10 页"}, {"id": "lec12-func", "level": 3, "text": "3.3 函数声明、作用域生命周期与 Modus Ponens（Slide 15–21） 📄 对照原版 PPT 第 18 页"}, {"id": "lec12-ex2", "level": 3, "text": "3.4 Type Checking Example 2 完整全步推演（35 页动画，Step 0–33） 📄 对照原版 PPT 第 1 页"}, {"id": "lec12-pitfalls", "level": 2, "text": "4. 易错点与错误诊断"}, {"id": "lec12-method", "level": 2, "text": "5. 解题方法与标准作答步骤"}, {"id": "lec12-quiz", "level": 2, "text": "6. 自测与练习（题答分离）"}, {"id": "lec12-quick", "level": 2, "text": "7. 快速复习速查表"}, {"id": "lec12-links", "level": 2, "text": "8. 与其他 Lecture 的联系及全页覆盖核对"}];
+    const PPT_DECKS = {"Lec12": {"id": "Lec12", "label": "Lec12 · Type System Part 2", "slides": ["images/Slides/Lec12/slide_01.jpg", "images/Slides/Lec12/slide_02.jpg", "images/Slides/Lec12/slide_03.jpg", "images/Slides/Lec12/slide_04.jpg", "images/Slides/Lec12/slide_05.jpg", "images/Slides/Lec12/slide_06.jpg", "images/Slides/Lec12/slide_07.jpg", "images/Slides/Lec12/slide_08.jpg", "images/Slides/Lec12/slide_09.jpg", "images/Slides/Lec12/slide_10.jpg", "images/Slides/Lec12/slide_11.jpg", "images/Slides/Lec12/slide_12.jpg", "images/Slides/Lec12/slide_13.jpg", "images/Slides/Lec12/slide_14.jpg", "images/Slides/Lec12/slide_15.jpg", "images/Slides/Lec12/slide_16.jpg", "images/Slides/Lec12/slide_17.jpg", "images/Slides/Lec12/slide_18.jpg", "images/Slides/Lec12/slide_19.jpg", "images/Slides/Lec12/slide_20.jpg", "images/Slides/Lec12/slide_21.jpg", "images/Slides/Lec12/slide_22.jpg"]}, "TypeCheckingEx2": {"id": "TypeCheckingEx2", "label": "Example 2 · 35p 全动画", "slides": ["images/Slides/TypeCheckingEx2/slide_01.jpg", "images/Slides/TypeCheckingEx2/slide_02.jpg", "images/Slides/TypeCheckingEx2/slide_03.jpg", "images/Slides/TypeCheckingEx2/slide_04.jpg", "images/Slides/TypeCheckingEx2/slide_05.jpg", "images/Slides/TypeCheckingEx2/slide_06.jpg", "images/Slides/TypeCheckingEx2/slide_07.jpg", "images/Slides/TypeCheckingEx2/slide_08.jpg", "images/Slides/TypeCheckingEx2/slide_09.jpg", "images/Slides/TypeCheckingEx2/slide_10.jpg", "images/Slides/TypeCheckingEx2/slide_11.jpg", "images/Slides/TypeCheckingEx2/slide_12.jpg", "images/Slides/TypeCheckingEx2/slide_13.jpg", "images/Slides/TypeCheckingEx2/slide_14.jpg", "images/Slides/TypeCheckingEx2/slide_15.jpg", "images/Slides/TypeCheckingEx2/slide_16.jpg", "images/Slides/TypeCheckingEx2/slide_17.jpg", "images/Slides/TypeCheckingEx2/slide_18.jpg", "images/Slides/TypeCheckingEx2/slide_19.jpg", "images/Slides/TypeCheckingEx2/slide_20.jpg", "images/Slides/TypeCheckingEx2/slide_21.jpg", "images/Slides/TypeCheckingEx2/slide_22.jpg", "images/Slides/TypeCheckingEx2/slide_23.jpg", "images/Slides/TypeCheckingEx2/slide_24.jpg", "images/Slides/TypeCheckingEx2/slide_25.jpg", "images/Slides/TypeCheckingEx2/slide_26.jpg", "images/Slides/TypeCheckingEx2/slide_27.jpg", "images/Slides/TypeCheckingEx2/slide_28.jpg", "images/Slides/TypeCheckingEx2/slide_29.jpg", "images/Slides/TypeCheckingEx2/slide_30.jpg", "images/Slides/TypeCheckingEx2/slide_31.jpg", "images/Slides/TypeCheckingEx2/slide_32.jpg", "images/Slides/TypeCheckingEx2/slide_33.jpg", "images/Slides/TypeCheckingEx2/slide_34.jpg", "images/Slides/TypeCheckingEx2/slide_35.jpg"]}};
+    const DEFAULT_PPT_DECK = "Lec12";
+
+    let pptOpen = false;
+    let activePptDeck = DEFAULT_PPT_DECK;
+
+    function syncPptButton() {
+      const btn = document.getElementById('ppt-btn');
+      if (!btn) return;
+      const deck = PPT_DECKS[activePptDeck];
+      if (deck && deck.slides) {
+        btn.textContent = pptOpen ? `📊 关闭 PPT (${deck.slides.length}页)` : `📊 原版 PPT (${deck.slides.length}页)`;
+      }
+    }
+
+    function renderPptDeck(deckId, slideNum) {
+      const deck = PPT_DECKS[deckId] || PPT_DECKS[DEFAULT_PPT_DECK];
+      if (!deck) return;
+      activePptDeck = deck.id;
+      const sel = document.getElementById('ppt-select');
+      if (sel) sel.value = deck.id;
+      const total = deck.slides.length;
+      document.getElementById('ppt-total').textContent = String(total);
+      const jumpInput = document.getElementById('ppt-jump');
+      jumpInput.max = String(total);
+      jumpInput.value = String(slideNum || 1);
+
+      const container = document.getElementById('ppt-scroll');
+      container.innerHTML = deck.slides.map((src, i) => {
+        const num = i + 1;
+        const cap = `${deck.label} — 第 ${num} / ${total} 页`;
+        const loadAttr = num <= 8 ? 'loading="eager"' : 'loading="lazy"';
+        return `<div class="ppt-slide-card" id="ppt-slide-${num}">` +
+               `<div class="ppt-slide-bar"><span class="ppt-slide-num">第 ${num} / ${total} 页</span><span>点击图片全屏放大</span></div>` +
+               `<img src="${src}" ${loadAttr} width="1280" height="720" class="zoomable-img ppt-slide-img" alt="${escapeHtml(cap)}" data-caption="${escapeHtml(cap)}" />` +
+               `</div>`;
+      }).join('');
+      if (slideNum && slideNum > 1) {
+        setTimeout(() => jumpPptSlide(slideNum), 60);
+      } else {
+        container.scrollTop = 0;
+      }
+      syncPptButton();
+    }
+
+    function openPptAt(deckId, slideNum) {
+      const targetDeck = (deckId && PPT_DECKS[deckId]) ? deckId : activePptDeck;
+      const needRender = !pptOpen || activePptDeck !== targetDeck || document.getElementById('ppt-scroll').children.length === 0;
+      pptOpen = true;
+      document.documentElement.setAttribute('data-ppt', 'open');
+      const btn = document.getElementById('ppt-btn');
+      if (btn) btn.classList.add('active');
+      if (needRender) {
+        renderPptDeck(targetDeck, slideNum || 1);
+      } else if (slideNum) {
+        jumpPptSlide(slideNum);
+      }
+      syncPptButton();
+    }
+
+    function closePptPane() {
+      pptOpen = false;
+      document.documentElement.setAttribute('data-ppt', 'closed');
+      const btn = document.getElementById('ppt-btn');
+      if (btn) btn.classList.remove('active');
+      syncPptButton();
+    }
+
+    function togglePptPane() {
+      if (pptOpen) closePptPane();
+      else openPptAt(activePptDeck, 1);
+    }
+
+    function selectPptDeck(deckId) {
+      renderPptDeck(deckId, 1);
+    }
+
+    function jumpPptSlide(val) {
+      const deck = PPT_DECKS[activePptDeck];
+      if (!deck) return;
+      const n = Math.max(1, Math.min(deck.slides.length, parseInt(val, 10) || 1));
+      document.getElementById('ppt-jump').value = String(n);
+      const card = document.getElementById(`ppt-slide-${n}`);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function initPptResizer() {
+      const resizer = document.getElementById('ppt-resizer');
+      if (!resizer) return;
+      let dragging = false;
+      resizer.addEventListener('mousedown', (e) => {
+        dragging = true;
+        resizer.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'col-resize';
+        e.preventDefault();
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = Math.max(300, Math.min(window.innerWidth * 0.72, window.innerWidth - e.clientX));
+        document.documentElement.style.setProperty('--ppt-w', `${Math.round(w)}px`);
+      });
+      document.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        resizer.classList.remove('dragging');
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+      });
+    }
+
+    function renderSubToc() {
+      const box = document.getElementById('subtoc-links');
+      if (!box) return;
+      if (!SUBTOC_LIST.length) {
+        box.innerHTML = '<div style="font-size:12px;color:var(--muted)">本页无次级目录</div>';
+        return;
+      }
+      box.innerHTML = SUBTOC_LIST.map(it =>
+        `<a href="#${it.id}" class="lvl-${it.level}">${escapeHtml(it.text)}</a>`
+      ).join('');
+    }
+
+    function printPage() {
+      document.querySelectorAll('details.answer-box').forEach(d => d.setAttribute('open', 'open'));
+      window.print();
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const nxt = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', nxt);
+      document.getElementById('theme-btn').textContent = nxt === 'dark' ? '☀️ 浅色' : '🌙 深色';
+      try { localStorage.setItem('cc_review_theme', nxt); } catch (e) {}
+    }
+
+    function toggleSidebar() {
+      if (window.innerWidth <= 860) {
+        document.getElementById('sidebar').classList.toggle('open');
+      } else {
+        const cur = document.documentElement.getAttribute('data-sb');
+        document.documentElement.setAttribute('data-sb', cur === 'hidden' ? 'open' : 'hidden');
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function copyCode(btn) {
+      const pre = btn.closest('.code-wrap').querySelector('pre');
+      const txt = pre ? pre.innerText : '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          const old = btn.textContent;
+          btn.textContent = '已复制';
+          setTimeout(() => btn.textContent = old, 1400);
+        });
+      }
+    }
+
+    function openLightbox(src, cap) {
+      const lb = document.getElementById('lightbox');
+      document.getElementById('lb-img').src = src;
+      document.getElementById('lb-cap').textContent = cap || '';
+      lb.classList.add('open');
+    }
+    function closeLightbox(ev) {
+      if (!ev || ev.target.id === 'lightbox' || ev.target.id === 'lb-img' || ev.target.classList.contains('lightbox-close')) {
+        document.getElementById('lightbox').classList.remove('open');
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const img = e.target.closest('.zoomable-img');
+      if (img) {
+        openLightbox(img.getAttribute('src'), img.getAttribute('data-caption') || img.getAttribute('alt'));
+        return;
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        hideHlToolbar();
+        document.getElementById('hl-drawer').classList.remove('open');
+        document.getElementById('search-results').classList.remove('open');
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('global-search').focus();
+      }
+      if (e.altKey && document.getElementById('hl-toolbar').classList.contains('open')) {
+        const map = { '1': 'green', '2': 'teal', '3': 'red', '4': 'purple', '5': 'yellow' };
+        if (map[e.key]) {
+          e.preventDefault();
+          applyHighlight(map[e.key]);
+        }
+      }
+    });
+
+    // ==================== Full-Page Instant Search ====================
+    const searchInput = document.getElementById('global-search');
+    const searchBox = document.getElementById('search-results');
+    let searchIndex = null;
+
+    function buildSearchIndex() {
+      if (searchIndex) return searchIndex;
+      searchIndex = [];
+      const sec = document.querySelector('.chapter-sec');
+      if (!sec) return searchIndex;
+      let idx = 0;
+      sec.querySelectorAll('h2, h3, h4, p, li, td, pre').forEach(node => {
+        const txt = node.innerText.replace(/\s+/g, ' ').trim();
+        if (txt.length < 2) return;
+        if (!node.id) node.id = `sr-b${++idx}`;
+        let heading = '本讲正文';
+        const h2 = node.closest('.prose') ? null : null;
+        searchIndex.push({ nodeId: node.id, text: txt, lower: txt.toLowerCase(), tag: node.tagName });
+      });
+      return searchIndex;
+    }
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        searchBox.classList.remove('open');
+        searchBox.innerHTML = '';
+        return;
+      }
+      const idx = buildSearchIndex();
+      const hits = [];
+      for (let i = 0; i < idx.length && hits.length < 30; i++) {
+        const pos = idx[i].lower.indexOf(q);
+        if (pos !== -1) hits.push({ item: idx[i], pos });
+      }
+      if (!hits.length) {
+        searchBox.innerHTML = '<div style="padding:14px;font-size:13px;color:var(--muted);text-align:center">未找到匹配内容</div>';
+        searchBox.classList.add('open');
+        return;
+      }
+      const escRe = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      searchBox.innerHTML = hits.map(h => {
+        const s = h.item.text;
+        const st = Math.max(0, h.pos - 24);
+        const en = Math.min(s.length, h.pos + q.length + 48);
+        const rawSnip = (st > 0 ? '…' : '') + s.slice(st, en) + (en < s.length ? '…' : '');
+        const safeSnip = escapeHtml(rawSnip).replace(escRe, m => `<mark>${m}</mark>`);
+        return `<button type="button" class="search-hit" onclick="jumpHit('${h.item.nodeId}')">` +
+               `<div class="search-hit-sec">${escapeHtml(PAGE_SHORT_TITLE)} · ${escapeHtml(h.item.tag)}</div>` +
+               `<div class="search-hit-snip">${safeSnip}</div></button>`;
+      }).join('');
+      searchBox.classList.add('open');
+    });
+
+    function jumpHit(nodeId) {
+      searchBox.classList.remove('open');
+      const target = document.getElementById(nodeId);
+      if (!target) return;
+      const det = target.closest('details.answer-box');
+      if (det) det.setAttribute('open', 'open');
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('search-flash');
+      setTimeout(() => target.classList.remove('search-flash'), 2200);
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-box')) searchBox.classList.remove('open');
+    });
+
+    // ==================== KaTeX + Compiler Theory Offline Fallback ====================
+    function fallbackTexToHtml(tex) {
+      let s = escapeHtml(tex);
+      const syms = [
+        [/\\varepsilon/g, 'ε'], [/\\epsilon/g, 'ε'], [/\\emptyset/g, '∅'],
+        [/\\times/g, '×'], [/\\cdot/g, '·'], [/\\bullet/g, '•'],
+        [/\\approx/g, '≈'], [/\\pm/g, '±'],
+        [/\\le(?![a-z])/g, '≤'], [/\\ge(?![a-z])/g, '≥'], [/\\neq/g, '≠'],
+        [/\\cup/g, '∪'], [/\\cap/g, '∩'], [/\\setminus/g, '∖'],
+        [/\\subseteq/g, '⊆'], [/\\subset/g, '⊂'], [/\\notin/g, '∉'], [/\\in(?![a-z])/g, '∈'],
+        [/\\forall/g, '∀'], [/\\exists/g, '∃'], [/\\neg/g, '¬'], [/\\land/g, '∧'], [/\\lor/g, '∨'],
+        [/\\vdash/g, '⊢'], [/\\models/g, '⊨'],
+        [/\\implies/g, '⇒'], [/\\Rightarrow/g, '⇒'], [/\\iff/g, '⇔'], [/\\Leftrightarrow/g, '⇔'],
+        [/\\to(?![a-z])/g, '→'], [/\\rightarrow/g, '→'], [/\\leftarrow/g, '←'],
+        [/\\uparrow/g, '↑'], [/\\downarrow/g, '↓'],
+        [/\\Sigma/g, 'Σ'], [/\\Gamma/g, 'Γ'], [/\\Delta/g, 'Δ'], [/\\delta/g, 'δ'],
+        [/\\alpha/g, 'α'], [/\\beta/g, 'β'], [/\\gamma/g, 'γ'], [/\\lambda/g, 'λ'],
+        [/\\mu/g, 'μ'], [/\\Omega/g, 'Ω'], [/\\pi/g, 'π'], [/\\theta/g, 'θ'], [/\\omega/g, 'ω'],
+        [/\\mathcal\{P\}/g, '𝒫'], [/\\mathcal\{L\}/g, 'ℒ'],
+        [/\\ldots/g, '…'], [/\\cdots/g, '⋯'], [/\\dots/g, '…'],
+        [/\\mid/g, '|'], [/\\{/g, '{'], [/\\}/g, '}'],
+        [/\\left/g, ''], [/\\right/g, ''],
+        [/\\,|\\;|\\:|\\!/g, ' '], [/\\ /g, ' '],
+      ];
+      syms.forEach(([re, rep]) => { s = s.replace(re, rep); });
+      s = s.replace(/\\(?:text|mathbf|mathrm|textbf|mathit|operatorname|mathsf)\{([^}]+)\}/g, '$1');
+      s = s.replace(/\\overline\{([^}]+)\}/g, '<span style="text-decoration:overline">$1</span>');
+      s = s.replace(/\\sqrt\{([^}]+)\}/g, '√($1)');
+      for (let k = 0; k < 3; k++) {
+        s = s.replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="mfrac"><span class="mnum">$1</span><span class="mden">$2</span></span>');
+      }
+      s = s.replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^([0-9a-zA-Z*+′]+)/g, '<sup>$1</sup>');
+      s = s.replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([0-9a-zA-Z′]+)/g, '<sub>$1</sub>');
+      s = s.replace(/\\/g, '');
+      return s;
+    }
+
+    function renderAllMath() {
+      const hasKatex = (typeof window.katex !== 'undefined' && typeof window.katex.render === 'function');
+      document.querySelectorAll('.math-display, .math-inline').forEach(el => {
+        const tex = el.getAttribute('data-tex');
+        if (!tex) return;
+        const isDisplay = el.classList.contains('math-display');
+        if (hasKatex) {
+          try {
+            window.katex.render(tex, el, { displayMode: isDisplay, throwOnError: false });
+            return;
+          } catch (err) {}
+        }
+        el.classList.add('math-fallback');
+        el.innerHTML = fallbackTexToHtml(tex);
+      });
+    }
+
+    // ==================== Word-Style Highlighter Engine ====================
+    const HL_STORAGE_KEY = 'cc_review_hl_' + PAGE_ID;
+    const HL_COLOR_HEX = {
+      green: '#15803d',
+      teal: '#0f766e',
+      red: '#b91c1c',
+      purple: '#6d28d9',
+      yellow: '#eab308'
+    };
+    let savedHighlights = [];
+    let activeRange = null;
+    let activeMarkId = null;
+
+    function initHighlightBlocks() {
+      const sec = document.querySelector('.chapter-sec');
+      if (!sec) return;
+      let idx = 0;
+      sec.querySelectorAll('.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose p, .prose li, .prose td, .prose th, .prose figcaption').forEach(el => {
+        el.setAttribute('data-hl-blk', `${PAGE_ID}-hb${++idx}`);
+      });
+    }
+
+    function getHighlightableTextNodes(blk) {
+      const nodes = [];
+      const walker = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p) return NodeFilter.FILTER_REJECT;
+          if (p.closest('.katex-mathml, .code-head, .copy-btn, button, script, style')) return NodeFilter.FILTER_REJECT;
+          if (p.closest('[data-hl-blk]') !== blk) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let cur;
+      while ((cur = walker.nextNode())) nodes.push(cur);
+      return nodes;
+    }
+
+    function positionHlToolbar(rect) {
+      const tb = document.getElementById('hl-toolbar');
+      tb.classList.add('open');
+      const halfW = Math.max(190, tb.offsetWidth / 2);
+      const cx = Math.min(window.innerWidth - halfW - 10, Math.max(halfW + 10, rect.left + rect.width / 2));
+      let top = rect.top - 10;
+      if (top < 108) {
+        tb.style.transform = 'translate(-50%, 0%)';
+        top = rect.bottom + 10;
+      } else {
+        tb.style.transform = 'translate(-50%, -100%)';
+      }
+      tb.style.left = `${cx}px`;
+      tb.style.top = `${top}px`;
+    }
+
+    function hideHlToolbar() {
+      document.getElementById('hl-toolbar').classList.remove('open');
+      activeRange = null;
+      activeMarkId = null;
+    }
+
+    function unwrapMark(mark) {
+      const parent = mark.parentNode;
+      if (!parent) return;
+      while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+      parent.removeChild(mark);
+      parent.normalize();
+    }
+
+    function wrapTextNodeSlice(textNode, s, e, hlId, color) {
+      if (s < 0) s = 0;
+      if (e > textNode.nodeValue.length) e = textNode.nodeValue.length;
+      if (s >= e) return null;
+      let target = textNode;
+      if (s > 0) {
+        target = target.splitText(s);
+        e -= s;
+      }
+      if (e < target.nodeValue.length) {
+        target.splitText(e);
+      }
+      const p = target.parentNode;
+      if (p && p.classList && p.classList.contains('hl-mark')) {
+        if (target.previousSibling) {
+          const beforeMark = p.cloneNode(false);
+          while (p.firstChild && p.firstChild !== target) beforeMark.appendChild(p.firstChild);
+          p.parentNode.insertBefore(beforeMark, p);
+        }
+        if (target.nextSibling) {
+          const afterMark = p.cloneNode(false);
+          while (target.nextSibling) afterMark.appendChild(target.nextSibling);
+          p.parentNode.insertBefore(afterMark, p.nextSibling);
+        }
+        p.className = `hl-mark hl-${color}`;
+        p.setAttribute('data-color', color);
+        p.setAttribute('data-hl-id', hlId);
+        return p;
+      }
+      const mark = document.createElement('mark');
+      mark.className = `hl-mark hl-${color}`;
+      mark.setAttribute('data-hl-id', hlId);
+      mark.setAttribute('data-color', color);
+      p.insertBefore(mark, target);
+      mark.appendChild(target);
+      return mark;
+    }
+
+    function saveHighlightsToDisk() {
+      try { localStorage.setItem(HL_STORAGE_KEY, JSON.stringify(savedHighlights)); } catch (e) {}
+      renderHlDrawer();
+    }
+
+    function applyHighlight(color) {
+      if (activeMarkId) {
+        document.querySelectorAll(`mark.hl-mark[data-hl-id="${activeMarkId}"]`).forEach(m => {
+          m.className = `hl-mark hl-${color}`;
+          m.setAttribute('data-color', color);
+        });
+        const rec = savedHighlights.find(h => h.id === activeMarkId);
+        if (rec) rec.color = color;
+        saveHighlightsToDisk();
+        hideHlToolbar();
+        return;
+      }
+      if (!activeRange) return;
+      const prose = document.querySelector('.chapter-sec .prose');
+      if (!prose) return;
+      const slices = [];
+      const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest('.katex-mathml, .code-head, .copy-btn, button, script, style')) return NodeFilter.FILTER_REJECT;
+          if (!activeRange.intersectsNode(n)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let n;
+      while ((n = walker.nextNode())) {
+        let s = (n === activeRange.startContainer) ? activeRange.startOffset : 0;
+        let e = (n === activeRange.endContainer) ? activeRange.endOffset : n.nodeValue.length;
+        if (s < e) {
+          const blk = n.parentElement.closest('[data-hl-blk]');
+          slices.push({ node: n, s, e, blk });
+        }
+      }
+      if (!slices.length) { hideHlToolbar(); return; }
+
+      const blkBounds = new Map();
+      slices.forEach(sl => {
+        if (!sl.blk) return;
+        const blkId = sl.blk.getAttribute('data-hl-blk');
+        const allNodes = getHighlightableTextNodes(sl.blk);
+        let acc = 0;
+        for (const tn of allNodes) {
+          if (tn === sl.node) {
+            const absS = acc + sl.s;
+            const absE = acc + sl.e;
+            const prev = blkBounds.get(blkId);
+            if (!prev) blkBounds.set(blkId, { blk: sl.blk, blkId, start: absS, end: absE });
+            else {
+              prev.start = Math.min(prev.start, absS);
+              prev.end = Math.max(prev.end, absE);
+            }
+            break;
+          }
+          acc += tn.nodeValue.length;
+        }
+      });
+
+      const segs = [];
+      blkBounds.forEach(info => {
+        const fullTxt = getHighlightableTextNodes(info.blk).map(t => t.nodeValue).join('');
+        const exact = fullTxt.slice(info.start, info.end);
+        if (exact.trim()) segs.push({ blkId: info.blkId, start: info.start, end: info.end, exact });
+      });
+
+      const hlId = 'hl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const quoteText = slices.map(sl => sl.node.nodeValue.slice(sl.s, sl.e)).join('').replace(/\s+/g, ' ').trim();
+      slices.forEach(sl => wrapTextNodeSlice(sl.node, sl.s, sl.e, hlId, color));
+
+      if (quoteText) {
+        savedHighlights.unshift({ id: hlId, secTitle: PAGE_SHORT_TITLE, color, text: quoteText.slice(0, 160), segs });
+        saveHighlightsToDisk();
+      }
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      hideHlToolbar();
+    }
+
+    function eraseHighlight() {
+      if (activeMarkId) {
+        removeHighlightById(activeMarkId);
+        hideHlToolbar();
+        return;
+      }
+      if (!activeRange) return;
+      const toRemoveIds = new Set();
+      document.querySelectorAll('mark.hl-mark').forEach(m => {
+        try {
+          if (activeRange.intersectsNode(m)) {
+            const id = m.getAttribute('data-hl-id');
+            if (id) toRemoveIds.add(id);
+            unwrapMark(m);
+          }
+        } catch (err) {}
+      });
+      if (toRemoveIds.size) {
+        savedHighlights = savedHighlights.filter(h => !toRemoveIds.has(h.id));
+        saveHighlightsToDisk();
+      }
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      hideHlToolbar();
+    }
+
+    function removeHighlightById(hlId) {
+      document.querySelectorAll(`mark.hl-mark[data-hl-id="${hlId}"]`).forEach(m => unwrapMark(m));
+      savedHighlights = savedHighlights.filter(h => h.id !== hlId);
+      saveHighlightsToDisk();
+    }
+
+    function applySegmentToDom(seg, hlId, color) {
+      const blk = document.querySelector(`[data-hl-blk="${seg.blkId}"]`);
+      if (!blk) return;
+      const nodes = getHighlightableTextNodes(blk);
+      const fullTxt = nodes.map(t => t.nodeValue).join('');
+      let start = seg.start;
+      let end = seg.end;
+      if (seg.exact && fullTxt.slice(start, end) !== seg.exact) {
+        const found = fullTxt.indexOf(seg.exact);
+        if (found === -1) return;
+        start = found;
+        end = found + seg.exact.length;
+      }
+      const targets = [];
+      let acc = 0;
+      for (const tn of nodes) {
+        const len = tn.nodeValue.length;
+        const ns = Math.max(start, acc);
+        const ne = Math.min(end, acc + len);
+        if (ns < ne) targets.push({ node: tn, s: ns - acc, e: ne - acc });
+        acc += len;
+      }
+      targets.forEach(t => wrapTextNodeSlice(t.node, t.s, t.e, hlId, color));
+    }
+
+    function restoreAllHighlights() {
+      try {
+        const raw = localStorage.getItem(HL_STORAGE_KEY);
+        if (!raw) { renderHlDrawer(); return; }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return;
+        savedHighlights = parsed;
+        [...savedHighlights].reverse().forEach(h => {
+          (h.segs || []).forEach(seg => applySegmentToDom(seg, h.id, h.color || 'green'));
+        });
+      } catch (e) {}
+      renderHlDrawer();
+    }
+
+    function renderHlDrawer() {
+      document.getElementById('hl-count').textContent = String(savedHighlights.length);
+      const body = document.getElementById('hl-drawer-body');
+      if (!savedHighlights.length) {
+        body.innerHTML = '<div style="padding:20px 10px;text-align:center;font-size:13px;color:var(--muted);line-height:1.7">本讲还没有标记任何重点。<br/><strong>用法：</strong>在正文中用鼠标框选任意文字，松开后在弹出工具栏点击<strong>「深绿重点」</strong>（或其它颜色）即可涂色并自动保存！</div>';
+        return;
+      }
+      body.innerHTML = savedHighlights.map(h => {
+        const dotCol = HL_COLOR_HEX[h.color] || '#15803d';
+        return `<div class="hl-card" onclick="jumpToHighlight('${h.id}')">` +
+               `<div class="hl-card-top"><span><span class="hl-dot" style="background:${dotCol}"></span>${escapeHtml(h.secTitle || PAGE_SHORT_TITLE)}</span>` +
+               `<button type="button" class="hl-del-btn" title="删除此条标记" onclick="event.stopPropagation();removeHighlightById('${h.id}')">×</button></div>` +
+               `<div class="hl-card-txt">${escapeHtml(h.text)}</div></div>`;
+      }).join('');
+    }
+
+    function toggleHlDrawer() {
+      document.getElementById('hl-drawer').classList.toggle('open');
+    }
+
+    function jumpToHighlight(hlId) {
+      const el = document.querySelector(`mark.hl-mark[data-hl-id="${hlId}"]`);
+      if (el) {
+        const det = el.closest('details.answer-box');
+        if (det) det.setAttribute('open', 'open');
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.outline = '3px solid #f59e0b';
+        setTimeout(() => { el.style.outline = ''; }, 1600);
+      }
+    }
+
+    function exportHighlights() {
+      const blob = new Blob([JSON.stringify(savedHighlights, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CC_${PAGE_ID}_重点标记备份.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function importHighlights(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const arr = JSON.parse(String(reader.result || '[]'));
+          if (!Array.isArray(arr)) return;
+          document.querySelectorAll('mark.hl-mark').forEach(m => unwrapMark(m));
+          savedHighlights = arr;
+          [...savedHighlights].reverse().forEach(h => {
+            (h.segs || []).forEach(seg => applySegmentToDom(seg, h.id, h.color || 'green'));
+          });
+          saveHighlightsToDisk();
+        } catch (err) {
+          alert('导入失败：JSON 文件格式不正确。');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    function clearAllHighlights() {
+      if (!savedHighlights.length) return;
+      if (!confirm(`确定清空本页全部 ${savedHighlights.length} 条重点标记吗？`)) return;
+      document.querySelectorAll('mark.hl-mark').forEach(m => unwrapMark(m));
+      savedHighlights = [];
+      saveHighlightsToDisk();
+    }
+
+    document.addEventListener('mouseup', (e) => {
+      if (e.target.closest('#hl-toolbar') || e.target.closest('#hl-drawer') || e.target.closest('.topbar')) return;
+      setTimeout(() => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          const txt = sel.toString().trim();
+          const stEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+          const enEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+          if (txt.length > 0 && stEl && enEl && stEl.closest('.prose') && enEl.closest('.prose')) {
+            activeRange = range.cloneRange();
+            activeMarkId = null;
+            const rect = range.getBoundingClientRect();
+            if (rect.width > 0 || rect.height > 0) {
+              positionHlToolbar(rect);
+              return;
+            }
+          }
+        }
+        const clickedMark = e.target.closest('mark.hl-mark');
+        if (clickedMark) {
+          activeMarkId = clickedMark.getAttribute('data-hl-id');
+          activeRange = null;
+          positionHlToolbar(clickedMark.getBoundingClientRect());
+          return;
+        }
+        hideHlToolbar();
+      }, 15);
+    });
+
+    window.addEventListener('scroll', () => {
+      if (document.getElementById('hl-toolbar').classList.contains('open')) hideHlToolbar();
+    }, { passive: true });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = localStorage.getItem('cc_review_theme');
+        if (saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.getElementById('theme-btn').textContent = '☀️ 浅色';
+        }
+      } catch (e) {}
+      initHighlightBlocks();
+      initPptResizer();
+      renderSubToc();
+      syncPptButton();
+      let tries = 0;
+      const poll = setInterval(() => {
+        tries++;
+        if (typeof window.katex !== 'undefined' || tries >= 12) {
+          clearInterval(poll);
+          renderAllMath();
+          restoreAllHighlights();
+        }
+      }, 100);
+    });
+
+  </script>
+</body>
+</html>
